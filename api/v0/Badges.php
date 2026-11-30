@@ -49,15 +49,15 @@ class Badges
 
     public static function getUsersWithBadge(Request $request, Response $response, $args)
     {
-        $badgeId = $args['badgeId'];
+        $badgeId = (int)$args['badgeId'];
         $data = DAO\UserDao::getUsersWithBadge($badgeId);
         return Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function userHasBadge(Request $request, Response $response, $args)
     {
-        $badgeId = $args['badgeId'];
-        $userId = $args['userId'];
+        $badgeId = (int)$args['badgeId'];
+        $userId = (int)$args['userId'];
 
         $data = DAO\UserDao::userHasBadge($badgeId, $userId);
         if (is_array($data)) {
@@ -68,13 +68,13 @@ class Badges
 
     public static function getBadge(Request $request, Response $response, $args)
     {
-        $badgeId = $args['badgeId'];
+        $badgeId = (int)$args['badgeId'];
         return Dispatcher::sendResponse($response, DAO\BadgeDao::getBadge($badgeId), null);
     }
 
     public static function updateBadge(Request $request, Response $response, $args)
     {
-        $badgeId = $args['badgeId'];
+        $badgeId = (int)$args['badgeId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Models\Badge");
@@ -83,7 +83,7 @@ class Badges
 
     public static function deleteBadge(Request $request, Response $response, $args)
     {
-        $badgeId = $args['badgeId'];
+        $badgeId = (int)$args['badgeId'];
         return Dispatcher::sendResponse($response, DAO\BadgeDao::deleteBadge($badgeId), null);
     }
 

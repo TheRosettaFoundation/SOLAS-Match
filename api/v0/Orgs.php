@@ -57,7 +57,7 @@ class Orgs
 
     public static function getOrgProjects(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         return API\Dispatcher::sendResponse($response,
             DAO\ProjectDao::getProjects(null, null, null, null, null, $orgId),
             null
@@ -84,14 +84,14 @@ class Orgs
 
     public static function getOrg(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         $org = DAO\OrganisationDao::getOrg($orgId);
         return API\Dispatcher::sendResponse($response, $org, null);
     }
 
     public static function updateOrg(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Models\Organisation");

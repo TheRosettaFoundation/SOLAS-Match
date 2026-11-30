@@ -34,7 +34,7 @@ class Countries
 
     public static function getCountry(Request $request, Response $response, $args)
     {
-        $countryId = $args['countryId'];
+        $countryId = (int)$args['countryId'];
         $data = DAO\CountryDao::getCountry($countryId);
         if (is_array($data) && is_array($data[0])) {
             $data = $data[0];

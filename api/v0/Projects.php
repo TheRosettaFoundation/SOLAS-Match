@@ -89,8 +89,8 @@ class Projects
 
     public static function updateProjectWordCount(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
-        $newWordCount = $args['newWordCount'];
+        $projectId = (int)$args['projectId'];
+        $newWordCount = (int)$args['newWordCount'];
         $ret = null;
         $ret = DAO\ProjectDao::updateProjectWordCount($projectId, $newWordCount);
         return API\Dispatcher::sendResponse($response, $ret, null);
@@ -98,8 +98,8 @@ class Projects
 
     public static function setImageApprovalStatus(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
-        $imageStatus = $args['imageStatus'];
+        $projectId = (int)$args['projectId'];
+        $imageStatus = (int)$args['imageStatus'];
         $ret = null;
         $ret = DAO\ProjectDao::setImageApprovalStatus($projectId, $imageStatus);
         return API\Dispatcher::sendResponse($response, $ret, null);
@@ -107,20 +107,20 @@ class Projects
 
     public static function getProjectTasks(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         $data = DAO\ProjectDao::getProjectTasks($projectId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function getProjectTags(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         return API\Dispatcher::sendResponse($response, DAO\ProjectDao::getTags($projectId), null);
     }
 
     public static function getProjectFileInfo(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         return API\Dispatcher::sendResponse($response,
             DAO\ProjectDao::getProjectFileInfo($projectId, null, null, null, null),
             null
@@ -129,26 +129,26 @@ class Projects
 
     public static function getProjectFile(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         return API\Dispatcher::sendResponse($response, DAO\ProjectDao::getProjectFile($projectId), null);
     }
 
     public static function deleteProjectTags(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         return API\Dispatcher::sendResponse($response, DAO\ProjectDao::deleteProjectTags($projectId), null);
     }
 
     public static function archiveProject(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
-        $userId = $args['userId'];
+        $projectId = (int)$args['projectId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response, DAO\ProjectDao::archiveProject($projectId, $userId), null);
     }
 
     public static function getProject(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         return API\Dispatcher::sendResponse($response, DAO\ProjectDao::getProject($projectId), null);
     }
 
@@ -163,13 +163,13 @@ class Projects
     public static function getProjectByNameAndOrganisation(Request $request, Response $response, $args)
     {
         $title = $args['title'];
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         return API\Dispatcher::sendResponse($response, DAO\ProjectDao::getProjectByNameAndOrganisation($title, $orgId), null);
     }
 
     public static function updateProject(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\Project');
@@ -178,7 +178,7 @@ class Projects
 
     public static function deleteProject(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         return API\Dispatcher::sendResponse($response, DAO\ProjectDao::delete($projectId), null);
     }
 

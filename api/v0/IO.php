@@ -80,7 +80,7 @@ class IO
 
     public static function downloadProjectImageFile(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
 
         $imageFileList = glob(Common\Lib\Settings::get("files.upload_path")."proj-$projectId/image/image.*");
         if (isset($imageFileList[0]))
@@ -97,8 +97,8 @@ class IO
 
     public static function removeProjectImage(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
-        $projectId = $args['projectId'];
+        $orgId = (int)$args['orgId'];
+        $projectId = (int)$args['projectId'];
         $project = DAO\ProjectDao::getProject($projectId);
         $imageFileList = glob(Common\Lib\Settings::get("files.upload_path")."proj-$projectId/image/image.*");
         if (!empty($imageFileList) && count($imageFileList) > 0) {
@@ -119,7 +119,7 @@ class IO
 
     public static function downloadProjectFile(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         $fileInfo = DAO\ProjectDao::getProjectFileInfo($projectId);
         if (!is_null($fileInfo)) {
             $fileName = $fileInfo->getFilename();
@@ -134,7 +134,7 @@ class IO
 
     public static function downloadTaskFile(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         $helper = new Common\Lib\APIHelper(".json");
 
         $version = API\Dispatcher::clenseArgs($request, 'version', 0);
@@ -171,8 +171,8 @@ class IO
 
     public static function saveTaskFile(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
-        $userId = $args['userId'];
+        $taskId = (int)$args['taskId'];
+        $userId = (int)$args['userId'];
         $task = DAO\TaskDao::getTask($taskId);
         $version = API\Dispatcher::clenseArgs($request, 'version', null);
         $data = (string)$request->getBody();
@@ -188,8 +188,8 @@ class IO
 
     public static function saveTaskFileFromProject(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
-        $userId = $args['userId'];
+        $taskId = (int)$args['taskId'];
+        $userId = (int)$args['userId'];
         $task = DAO\TaskDao::getTask($taskId);
         $version = API\Dispatcher::clenseArgs($request, 'version', null);
         $data = (string)$request->getBody();
@@ -205,9 +205,9 @@ class IO
 
     public static function saveProjectFile(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         $filename = $args['filename'];
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         error_log("saveProjectFile($projectId, $filename, $userId...)");
         $data = (string)$request->getBody();
         try {
@@ -222,9 +222,9 @@ class IO
 
     public static function saveProjectImageFile(Request $request, Response $response, $args)
     {
-        $projectId = $args['projectId'];
+        $projectId = (int)$args['projectId'];
         $filename = $args['filename'];
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = (string)$request->getBody();
 
         try {
@@ -415,8 +415,8 @@ class IO
 
     public static function sendTaskUploadNotifications(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
-        $type = $args['type'];
+        $taskId = (int)$args['taskId'];
+        $type = (int)$args['type'];
         try {
             Lib\Notify::sendTaskUploadNotifications($taskId, $type);
             error_log("sendTaskUploadNotifications($taskId, $type)");

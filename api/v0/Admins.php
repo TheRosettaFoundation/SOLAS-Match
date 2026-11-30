@@ -74,20 +74,20 @@ class Admins
 
     public static function getBannedUser(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = DAO\AdminDao::getBannedUser($userId);
         return API\Dispatcher::sendResponse($response, $data[0], null);
     }
 
     public static function isUserBanned(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response, DAO\AdminDao::isUserBanned($userId), null);
     }
 
     public static function getBannedOrg(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
 
         $data = DAO\AdminDao::getBannedOrg($orgId);
         return API\Dispatcher::sendResponse($response, $data[0], null);
@@ -95,20 +95,20 @@ class Admins
 
     public static function isOrgBanned(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         return API\Dispatcher::sendResponse($response, DAO\AdminDao::isOrgBanned($orgId), null);
     }
 
     public static function unBanUser(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         DAO\AdminDao::unBanUser($userId);
         return API\Dispatcher::sendResponse($response, null, null);
     }
 
     public static function unBanOrg(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         DAO\AdminDao::unBanOrg($orgId);
         return API\Dispatcher::sendResponse($response, null, null);
     }
@@ -144,8 +144,8 @@ class Admins
 
     public static function revokeTaskFromUser(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
-        $userId = $args['userId'];
+        $taskId = (int)$args['taskId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::unClaimTask($taskId, $userId, true), null);
     }
 }
