@@ -177,7 +177,7 @@ class TaskRouteHandler
     public function archivedTasks(Request $request, Response $response, $args)
     {
         global $template_data;
-        $page_no = $args['page_no'];
+        $page_no = (int)$args['page_no'];
 
         $userDao = new DAO\UserDao();
         $userId = Common\Lib\UserSession::getCurrentUserID();
@@ -226,11 +226,11 @@ class TaskRouteHandler
     public function claimedTasks(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
-        $currentScrollPage  = isset($args['page_no']) ? $args['page_no'] : 1;
-        $selectedTaskType   = isset($args['tt'])      ? $args['tt'] : 0;
-        $selectedTaskStatus = isset($args['ts'])      ? $args['ts'] : 3;
-        $selectedOrdering   = isset($args['o'])       ? $args['o'] : 0;
+        $user_id = (int)$args['user_id'];
+        $currentScrollPage  = isset($args['page_no']) ? (int)$args['page_no'] : 1;
+        $selectedTaskType   = isset($args['tt'])      ? (int)$args['tt'] : 0;
+        $selectedTaskStatus = isset($args['ts'])      ? (int)$args['ts'] : 3;
+        $selectedOrdering   = isset($args['o'])       ? (int)$args['o'] : 0;
 
         $userDao = new DAO\UserDao();
         $orgDao = new DAO\OrganisationDao();
@@ -448,8 +448,8 @@ class TaskRouteHandler
     public function recentTasks(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
-        $currentScrollPage  = !empty($args['page_no']) ? $args['page_no'] : 1;
+        $user_id = (int)$args['user_id'];
+        $currentScrollPage  = !empty($args['page_no']) ? (int)$args['page_no'] : 1;
 
         $userDao = new DAO\UserDao();
         $orgDao = new DAO\OrganisationDao();
@@ -568,7 +568,7 @@ class TaskRouteHandler
     public function downloadTaskLatestVersion(Request $request, Response $response, $args)
     {
         global $app;
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
 
@@ -620,7 +620,7 @@ class TaskRouteHandler
 
     public function archiveTask(Request $request, Response $response, $args)
     {
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
 
@@ -674,7 +674,7 @@ class TaskRouteHandler
     public function downloadTaskExternal(Request $request, Response $response, $args)
     {
         global $app;
-        $taskId = $args['task_id'];
+        $taskId = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
 
@@ -723,8 +723,8 @@ class TaskRouteHandler
     public function downloadTaskVersion(Request $request, Response $response, $args)
     {
         global $app;
-        $taskId = $args['task_id'];
-        $version = !empty($args['version']) ? $args['version'] : 0;
+        $taskId = (int)$args['task_id'];
+        $version = !empty($args['version']) ? (int)$args['version'] : 0;
 
         $taskDao = new DAO\TaskDao();
 
@@ -747,13 +747,13 @@ class TaskRouteHandler
     public function task(Request $request, Response $response, $args)
     {
         global $app;
-        return $response->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor('task-view', ['task_id' => $args['task_id']]));
+        return $response->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor('task-view', ['task_id' => (int)$args['task_id']]));
     }
 
     public function taskUploaded(Request $request, Response $response, $args)
     {
         global $template_data;
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $projectDao = new DAO\ProjectDao();
@@ -776,7 +776,7 @@ class TaskRouteHandler
     public function taskAlter(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $projectDao = new DAO\ProjectDao();
@@ -1027,7 +1027,7 @@ class TaskRouteHandler
     public function taskView(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $projectDao = new DAO\ProjectDao();
@@ -1550,7 +1550,7 @@ class TaskRouteHandler
     public function task_search_translators(Request $request, Response $response, $args, $any_country = 0)
     {
         global $template_data;
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $taskDao    = new DAO\TaskDao();
         $projectDao = new DAO\ProjectDao();
@@ -1671,7 +1671,7 @@ class TaskRouteHandler
 
     public function task_invites_sent(Request $request, Response $response, $args)
     {
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
         $sesskey = $args['sesskey'];
 
         $taskDao = new DAO\TaskDao();
@@ -1713,7 +1713,7 @@ class TaskRouteHandler
     public function taskOrgFeedback(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $userDao = new DAO\UserDao();
         $taskDao = new DAO\TaskDao();
@@ -1816,7 +1816,7 @@ class TaskRouteHandler
     public function taskUserFeedback(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $projectDao = new DAO\ProjectDao();
@@ -1906,7 +1906,7 @@ class TaskRouteHandler
     public function taskReview(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $taskId = $args['task_id'];
+        $taskId = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $userDao = new DAO\UserDao();
@@ -2105,7 +2105,7 @@ class TaskRouteHandler
     public function task_complete(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $task_id = $args['task_id'];
+        $task_id = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $userDao = new DAO\UserDao();
@@ -2133,7 +2133,7 @@ class TaskRouteHandler
 
     public function t_download_source(Request $request, Response $response, $args)
     {
-        $task_id = (string)$args['task_id'];
+        $task_id = (string)(int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
 
@@ -2155,7 +2155,7 @@ class TaskRouteHandler
 
     public function t_download_output(Request $request, Response $response, $args)
     {
-        $task_id = (string)$args['task_id'];
+        $task_id = (string)(int)$args['task_id'];
 
         $projectDao = new DAO\ProjectDao();
         $userDao = new DAO\UserDao();
