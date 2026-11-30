@@ -703,7 +703,7 @@ class TaskRouteHandler
     private function encrypt_task_id($task_id) {
         $key = Common\Lib\Settings::get('session.site_key');
         $iv = openssl_random_pseudo_bytes(16);
-        $ciphertext_raw = openssl_encrypt("$task_id", 'AES-128-CBC', $key, OPENSSL_RAW_DATA, $iv);
+        $ciphertext_raw = openssl_encrypt("$iv$task_id", 'AES-128-CBC', $key, OPENSSL_RAW_DATA, $iv);
         $hmac = hash_hmac('sha256', $ciphertext_raw, $key, true);
         return bin2hex($iv . $hmac . $ciphertext_raw);
     }
@@ -715,6 +715,7 @@ class TaskRouteHandler
         $hmac = substr($c, 16, 32);
         $ciphertext_raw = substr($c, 48);
         $original_plaintext = openssl_decrypt($ciphertext_raw, 'AES-128-CBC', $key, OPENSSL_RAW_DATA, $iv);
+        $original_plaintext = substr($original_plaintext, 16);
         $calcmac = hash_hmac('sha256', $ciphertext_raw, $key, true);
         if (hash_equals($hmac, $calcmac)) return $original_plaintext;
         return 999999999;
