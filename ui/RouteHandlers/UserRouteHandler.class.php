@@ -354,7 +354,7 @@ class UserRouteHandler
         global $app, $template_data;
 
         $user_id = Common\Lib\UserSession::getCurrentUserID();
-        $org_id = $args ? $args['org_id'] : 0;
+        $org_id = $args ? (int)$args['org_id'] : 0;
 
         $template_data = array_merge($template_data, ['current_page' => 'home']);
         if (empty($user_id)) return UserRouteHandler::render('index-home.tpl', $response);
@@ -540,7 +540,7 @@ class UserRouteHandler
         global $app, $template_data;
 
         $user_id = Common\Lib\UserSession::getCurrentUserID();
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $template_data = array_merge($template_data, ['current_page' => 'ngo_projects']);
 
@@ -856,10 +856,10 @@ class UserRouteHandler
 
     public function task_stream_AJAX(Request $request, Response $response, $args)
     {
-        $currentScrollPage          = !empty($args['page_no']) ? $args['page_no'] : 1;
-        $selectedTaskType           = !empty($args['tt'])      ? $args['tt'] : NULL;
-        $selectedSourceLanguageCode = !empty($args['sl'])      ? $args['sl'] : NULL;
-        $selectedTargetLanguageCode = !empty($args['tl'])      ? $args['tl'] : NULL;
+        $currentScrollPage          = !empty($args['page_no']) ? (int)$args['page_no'] : 1;
+        $selectedTaskType           = !empty($args['tt'])      ? (int)$args['tt'] : NULL;
+        $selectedSourceLanguageCode = !empty($args['sl'])      ? (int)$args['sl'] : NULL;
+        $selectedTargetLanguageCode = !empty($args['tl'])      ? (int)$args['tl'] : NULL;
 
         $user_id = Common\Lib\UserSession::getCurrentUserID();
         $userDao = new DAO\UserDao();
@@ -1104,7 +1104,7 @@ error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
     public function changeEmail(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -1323,7 +1323,7 @@ error_log("result_json: $result_json");//(**)
         $adminDao = new DAO\AdminDao();
         $userDao = new DAO\UserDao();
         $orgDao = new DAO\OrganisationDao();      
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
         $org = $orgDao->getOrganisation($org_id);
         $admin_id = Common\Lib\UserSession::getCurrentUserID();
         $roles = $adminDao->get_roles($admin_id, $org_id);
@@ -1600,7 +1600,7 @@ error_log("dummy: $dummy");//(**)
     public function googleregister(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -1675,8 +1675,8 @@ error_log("dummy: $dummy");//(**)
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'set_paid_eligible_pair')) $result = 0;
         if ($result) {
-            if ($args['eligible'] > 0) $taskDao->create_user_paid_eligible_pair($args['user_id'], $args['sl'], $args['sc'], $args['tl'], $args['tc'], $args['eligible']);
-            else                       $taskDao->remove_user_paid_eligible_pair($args['user_id'], $args['sl'], $args['sc'], $args['tl'], $args['tc']);
+            if ($args['eligible'] > 0) $taskDao->create_user_paid_eligible_pair((int)$args['user_id'], (int)$args['sl'], (int)$args['sc'], (int)$args['tl'], (int)$args['tc'], (int)$args['eligible']);
+            else                       $taskDao->remove_user_paid_eligible_pair((int)$args['user_id'], (int)$args['sl'], (int)$args['sc'], (int)$args['tl'], (int)$args['tc']);
         }
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
@@ -1690,8 +1690,8 @@ error_log("dummy: $dummy");//(**)
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'set_user_type')) $result = 0;
         if ($result) {
-            if ($args['type']) $taskDao->set_user_type($args['user_id'], $args['type']);
-            else               $taskDao->remove_user_type($args['user_id']);
+            if ($args['type']) $taskDao->set_user_type((int)$args['user_id'], (int)$args['type']);
+            else               $taskDao->remove_user_type((int)$args['user_id']);
         }
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
@@ -1701,7 +1701,7 @@ error_log("dummy: $dummy");//(**)
     public static function userPrivateProfile(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -2377,7 +2377,7 @@ error_log("dummy: $dummy");//(**)
     public static function user_rate_pairs(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
 
@@ -2575,7 +2575,7 @@ error_log("dummy: $dummy");//(**)
     public static function userCodeOfConduct(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -2652,7 +2652,7 @@ error_log("dummy: $dummy");//(**)
     public static function userUploads(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
         $cert_id = $args['cert_id'];
 
         $userDao = new DAO\UserDao();
@@ -2708,7 +2708,7 @@ error_log("dummy: $dummy");//(**)
 
     public static function userDownload(Request $request, Response $response, $args)
     {
-        $id = $args['id'];
+        $id = (int)$args['id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -2791,7 +2791,7 @@ error_log("dummy: $dummy");//(**)
     public static function userPublicProfile(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $orgDao = new DAO\OrganisationDao();
@@ -3198,8 +3198,8 @@ error_log("result: $result");//(**)
 
     public static function userPrintRequest(Request $request, Response $response, $args)
     {
-        $user_id = $args['user_id'];
-        $request_type = $args['request_type'];
+        $user_id = (int)$args['user_id'];
+        $request_type = (int)$args['request_type'];
         $userDao = new DAO\UserDao();
         $print_data = $userDao->get_print_request_by_user($user_id, $request_type);
         $print_data_val = [];
@@ -3599,7 +3599,7 @@ EOF;
     public function editTaskStreamNotification(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $userId = $args['user_id'];
+        $userId = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $taskDao = new DAO\TaskDao();
@@ -3672,7 +3672,7 @@ EOF;
     public function userTaskReviews(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $taskId = $args['task_id'];
+        $taskId = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $projectDao = new DAO\ProjectDao();
@@ -3728,7 +3728,7 @@ EOF;
 
     public function getInvoice(Request $request, Response $response, $args)
     {
-        [$filename, $file] = $this->get_invoice_pdf($args['invoice_number']);
+        [$filename, $file] = $this->get_invoice_pdf((int)$args['invoice_number']);
         $response->getBody()->write($file);
         return $response->withHeader('Content-Type', 'application/pdf')->withHeader('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
@@ -3900,8 +3900,8 @@ foreach ($rows as $index => $row) {
         $orgDao = new DAO\OrganisationDao();
         $adminDao = new DAO\AdminDao();
 
-        $content_id = !empty($args['content_id']) ? $args['content_id'] : 0;
-        $org_id = !empty($args['org_id']) ? $args['org_id'] : 0;
+        $content_id = !empty($args['content_id']) ? (int)$args['content_id'] : 0;
+        $org_id = !empty($args['org_id']) ? (int)$args['org_id'] : 0;
 
         $sesskey = Common\Lib\UserSession::getCSRFKey();
 
@@ -4023,7 +4023,7 @@ foreach ($rows as $index => $row) {
     {
         $userDao = new DAO\UserDao();
 
-        $attachments = $userDao->get_content_item_attachments($args['content_id'], $args['is_image'], $args['sorting_order']);
+        $attachments = $userDao->get_content_item_attachments((int)$args['content_id'], (int)$args['is_image'], (int)$args['sorting_order']);
         if (empty($attachments)) return $response;
 
         header('Content-type: ' . $attachments[0]['mimetype']);
@@ -4041,7 +4041,7 @@ foreach ($rows as $index => $row) {
         global $template_data;
         $userDao = new DAO\UserDao();
 
-        $org_id = !empty($args['org_id']) ? $args['org_id'] : 0;
+        $org_id = !empty($args['org_id']) ? (int)$args['org_id'] : 0;
 
         $template_data = array_merge($template_data, ['items' => $userDao->get_all_content_items($org_id), 'org_id' => $org_id]);
         return UserRouteHandler::render('user/content_items.tpl', $response);
@@ -4053,7 +4053,7 @@ foreach ($rows as $index => $row) {
 
         $userDao = new DAO\UserDao();
 
-        $news = $userDao->get_content_items(null, $args['type'], null, null, 1, null, null, null, 0, 0);
+        $news = $userDao->get_content_items(null, (int)$args['type'], null, null, 1, null, null, null, 0, 0);
         $images = [];
         foreach ($news as $new) {
             if ($new['number_images']) {
@@ -4072,7 +4072,7 @@ foreach ($rows as $index => $row) {
             'extra_styles'  => $extra_styles,
             'news'   => $news,
             'images' => $images,
-            'type'   => $args['type'],
+            'type'   => (int)$args['type'],
             'sesskey' => Common\Lib\UserSession::getCSRFKey(),
             ]);
 
@@ -4086,7 +4086,7 @@ foreach ($rows as $index => $row) {
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
 
-        $new = $userDao->get_content_items($args['item_id'], null, null, null, ($adminDao->get_roles(Common\Lib\UserSession::getCurrentUserID())&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER)) ? null : 1, null, null, null, 0, 0);
+        $new = $userDao->get_content_items((int)$args['item_id'], null, null, null, ($adminDao->get_roles(Common\Lib\UserSession::getCurrentUserID())&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER)) ? null : 1, null, null, null, 0, 0);
         if (!empty($new)) $new = $new[0]; else $new = [];
         $image = '';
         if (!empty($new['number_images'])) {
@@ -4094,7 +4094,7 @@ foreach ($rows as $index => $row) {
             if ($result) $image = base64_encode($result[0]['attachment']);
         }
 
-        $userDao->increment_content_item_views($args['item_id']);
+        $userDao->increment_content_item_views((int)$args['item_id']);
 
         $extra_scripts  = "<script type=\"text/javascript\" src=\"{$app->getRouteCollector()->getRouteParser()->urlFor("home")}ui/js/Parameters.js\"></script>";
         $extra_scripts .= "<script type=\"text/javascript\" src=\"{$app->getRouteCollector()->getRouteParser()->urlFor("home")}ui/js/Home5.js\" async></script>";
@@ -4117,7 +4117,7 @@ foreach ($rows as $index => $row) {
 
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'content_item_increment_views')) $result = 0;
-        if ($result) $userDao->increment_content_item_views($args['id']);
+        if ($result) $userDao->increment_content_item_views((int)$args['id']);
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
         return $response->withHeader('Content-Type', 'application/json');
@@ -4127,7 +4127,7 @@ foreach ($rows as $index => $row) {
     {
         $userDao = new DAO\UserDao();
 
-        if ($_SERVER['HTTP_TWBKEY'] == Common\Lib\Settings::get('tarjimly.twb_key')) $userDao->increment_content_item_views($args['id']);
+        if ($_SERVER['HTTP_TWBKEY'] == Common\Lib\Settings::get('tarjimly.twb_key')) $userDao->increment_content_item_views((int)$args['id']);
         $response->getBody()->write(json_encode(['result' => 1]));
         return $response->withHeader('Content-Type', 'application/json');
     }
@@ -4348,12 +4348,12 @@ error_log("dummy: $dummy");//(**)
 
     public function t_download_community(Request $request, Response $response, $args)
     {
-        $org_id = (string)$args['org_id'];
+        $org_id = (string)(int)$args['org_id'];
 
         $adminDao = new DAO\AdminDao();
 
         if (self::t_validate($org_id)) {
-            $org_members = $adminDao->getOrgMembers($args['org_id']);
+            $org_members = $adminDao->getOrgMembers((int)$args['org_id']);
             $file = "\xEF\xBB\xBF" . '"user_id","Given Name/Display Name","Family Name","email","Roles","Language Pairs"' . "\n";
             foreach ($org_members as $om) {
                 if (strpos($om['roles_text'], 'NGO Linguist') !== false) {
