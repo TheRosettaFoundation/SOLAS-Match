@@ -305,7 +305,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $task_id = $route->getArgument('task_id');
+        $task_id = (int)$route->getArgument('task_id');
         if (empty($task_id)) return $handler->handle($request);
 
         $taskDao = new DAO\TaskDao();
@@ -330,7 +330,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $org_id = $route->getArgument('org_id');
+        $org_id = (int)$route->getArgument('org_id');
         if (!empty($_SESSION['user_id']) && !empty($org_id)) {
             $adminDao = new DAO\AdminDao();
             if ($adminDao->get_roles($_SESSION['user_id'], $org_id) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | $community | NGO_ADMIN | NGO_PROJECT_OFFICER)) return $handler->handle($request);
@@ -350,7 +350,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $org_id = $route->getArgument('org_id');
+        $org_id = (int)$route->getArgument('org_id');
         if (!empty($_SESSION['user_id']) && !empty($org_id)) {
             $adminDao = new DAO\AdminDao();
             if ($adminDao->get_roles($_SESSION['user_id'], $org_id) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN)) return $handler->handle($request);
@@ -373,7 +373,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $task_id = $route->getArgument('task_id');
+        $task_id = (int)$route->getArgument('task_id');
         if (!empty($_SESSION['user_id']) && !empty($task_id)) {
             $task = $taskDao->getTask($task_id);
             $project = $projectDao->getProject($task->getProjectId());
@@ -397,7 +397,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $project_id = $route->getArgument('project_id');
+        $project_id = (int)$route->getArgument('project_id');
         if (!empty($_SESSION['user_id']) && !empty($project_id)) {
             $project = $projectDao->getProject($project_id);
             if ($adminDao->get_roles($_SESSION['user_id'], $project->getOrganisationId()) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | NGO_ADMIN | NGO_PROJECT_OFFICER)) return $handler->handle($request);
@@ -417,7 +417,7 @@ class Middleware
         
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $project_id = $route->getArgument('project_id');
+        $project_id = (int)$route->getArgument('project_id');
         
         if (!empty($project_id)) {
             $project = $projectDao->getProject($project_id);
@@ -437,7 +437,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $task_id = $route->getArgument('task_id');
+        $task_id = (int)$route->getArgument('task_id');
         if (!empty($_SESSION['user_id']) && !empty($task_id)) {
             $task = $taskDao->getTask($task_id);
             if ($taskDao->getUserClaimedTask($task_id)) return $handler->handle($request); // weird

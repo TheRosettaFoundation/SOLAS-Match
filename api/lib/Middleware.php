@@ -53,7 +53,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $userId = $route->getArgument('userId');
+        $userId = (int)$route->getArgument('userId');
         if ($userId != $user->getId()) {
             return self::return_error($request, 'The user does not have permission to access the current resource authUserOwnsResource');
         }
@@ -74,7 +74,7 @@ class Middleware
         }
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $projectId = $route->getArgument('projectId');
+        $projectId = (int)$route->getArgument('projectId');
         $project = DAO\ProjectDao::getProject($projectId);
 
         $projectImageUploadedAndApproved = $project->getImageApproved() && $project->getImageUploaded();
@@ -102,7 +102,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $orgId = $route->getArgument('orgId');
+        $orgId = (int)$route->getArgument('orgId');
         if ($orgId != null && (DAO\AdminDao::get_roles($userId, $orgId) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER))) return $handler->handle($request);
 
         return self::return_error($request, 'The user does not have permission to access the current resource authenticateOrgAdmin');
@@ -116,7 +116,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $projectId = $route->getArgument('projectId');
+        $projectId = (int)$route->getArgument('projectId');
         $project = DAO\ProjectDao::getProject($projectId);
         $orgId = $project->getOrganisationId();
         if ($orgId != null && (DAO\AdminDao::get_roles($userId, $orgId) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER))) return $handler->handle($request);
@@ -132,7 +132,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $taskId = $route->getArgument('taskId');
+        $taskId = (int)$route->getArgument('taskId');
         $task = DAO\TaskDao::getTask($taskId);
         $projectId = $task->getProjectId();
         $project = DAO\ProjectDao::getProject($projectId);
@@ -151,7 +151,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $badgeId = $route->getArgument('badgeId');
+        $badgeId = (int)$route->getArgument('badgeId');
         $badge = DAO\BadgeDao::getBadge($badgeId);
         $orgId = $badge->getOwnerId();
                     
@@ -173,9 +173,9 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $userId = $route->getArgument('userId');
+        $userId = (int)$route->getArgument('userId');
         //in this function userId refers to the id being tested which may not be the currently logged in user
-        $badgeId = $route->getArgument('badgeId');
+        $badgeId = (int)$route->getArgument('badgeId');
         $badge = DAO\BadgeDao::getBadge($badgeId);
         $orgId = $badge->getOwnerId();
                     
