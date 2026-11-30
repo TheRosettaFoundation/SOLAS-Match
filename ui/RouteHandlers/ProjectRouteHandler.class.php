@@ -735,7 +735,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function projectView(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $project_id = $args['project_id'];
+        $project_id = (int)$args['project_id'];
         $user_id = Common\Lib\UserSession::getCurrentUserID();
         $adminDao = new DAO\AdminDao();
         $projectDao = new DAO\ProjectDao();
@@ -1347,7 +1347,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function change_owner(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $project_id = $args['project_id'];
+        $project_id = (int)$args['project_id'];
 
         $projectDao = new DAO\ProjectDao();
         $adminDao = new DAO\AdminDao();
@@ -1373,7 +1373,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function projectAlter(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $project_id = $args['project_id'];
+        $project_id = (int)$args['project_id'];
         $user_id = Common\Lib\UserSession::getCurrentUserID();
 
         $projectDao = new DAO\ProjectDao();
@@ -1767,7 +1767,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function projectCreate(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $user_id = Common\Lib\UserSession::getCurrentUserID();
 
@@ -2267,7 +2267,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function project_create_empty(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $user_id = Common\Lib\UserSession::getCurrentUserID();
 
@@ -2517,7 +2517,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function project_add_shell_tasks(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $project_id = $args['project_id'];
+        $project_id = (int)$args['project_id'];
 
         $projectDao = new DAO\ProjectDao();
         $taskDao = new DAO\TaskDao();
@@ -2621,7 +2621,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function projectCreated(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $project_id = $args['project_id'];
+        $project_id = (int)$args['project_id'];
 
         $projectDao = new DAO\ProjectDao();
         $project = $projectDao->getProject($project_id);
@@ -2638,7 +2638,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function archiveProject(Request $request, Response $response, $args)
     {
         global $app;
-        $project_id = $args['project_id'];
+        $project_id = (int)$args['project_id'];
         $sesskey    = $args['sesskey'];
 
         $projectDao = new DAO\ProjectDao();
@@ -2667,7 +2667,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function downloadProjectFile(Request $request, Response $response, $args)
     {
         global $app;
-        $projectId = $args['project_id'];
+        $projectId = (int)$args['project_id'];
 
         $projectDao = new DAO\ProjectDao();
         $taskDao = new DAO\TaskDao();
@@ -2722,7 +2722,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
     public function downloadProjectImageFile(Request $request, Response $response, $args)
     {
         global $app;
-        $projectId = $args['project_id'];
+        $projectId = (int)$args['project_id'];
 
         $projectDao = new DAO\ProjectDao();
 
@@ -3213,7 +3213,7 @@ error_log("get_queue_asana_projects: $projectId");//(**)
 
     public function project_get_wordcount(Request $request, Response $response, $args)
     {
-        $project_id = $args['project_id'];
+        $project_id = (int)$args['project_id'];
 
         $projectDao = new DAO\ProjectDao();
         $project = $projectDao->getProject($project_id);
