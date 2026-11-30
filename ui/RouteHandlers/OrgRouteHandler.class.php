@@ -390,7 +390,7 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function org_orgDashboard(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $current_user_id = Common\Lib\UserSession::getCurrentUserID();
         $userDao = new DAO\UserDao();
@@ -457,14 +457,14 @@ error_log("Tarjimly JSON: $result_json");//(**)
         require_once '/repo/SOLAS-Match/analytics/vendor/autoload.php';
         $metabase = new \Metabase\Embed('https://analytics.translatorswb.org/metabase', Common\Lib\Settings::get('metabase.key'), false, '100%', '800', true, 6*60*60);
 
-        $template_data = array_merge($template_data, ['iframe' => $metabase->dashboardIframe(291, ['org_id' => $args['org_id']])]);
+        $template_data = array_merge($template_data, ['iframe' => $metabase->dashboardIframe(291, ['org_id' => (int)$args['org_id']])]);
         return UserRouteHandler::render('org/metabase_ngo.tpl', $response);
     }
 
     public function orgPrivateProfile(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         if (empty($_SESSION['SESSION_CSRF_KEY'])) {
             $_SESSION['SESSION_CSRF_KEY'] = Common\Lib\UserSession::random_string(10);
@@ -619,7 +619,7 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgPublicProfile(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $adminDao = new DAO\AdminDao();
         $orgDao = new DAO\OrganisationDao();
@@ -712,15 +712,15 @@ error_log("Tarjimly JSON: $result_json");//(**)
         global $template_data;
         $statsDao = new DAO\StatisticsDao();
 
-        $template_data['deals'] = $statsDao->partner_deals($args['org_id']);
+        $template_data['deals'] = $statsDao->partner_deals((int)$args['org_id']);
         return UserRouteHandler::render('admin/partner_deals.tpl', $response);
     }
 
     public function orgManageBadge(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
-        $badge_id = $args['badge_id'];
+        $org_id = (int)$args['org_id'];
+        $badge_id = (int)$args['badge_id'];
 
         $badgeDao = new DAO\BadgeDao();
         $userDao = new DAO\UserDao();
@@ -791,7 +791,7 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgCreateBadge(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $badgeDao = new DAO\BadgeDao();
 
@@ -854,8 +854,8 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgEditBadge(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
-        $badge_id = $args['badge_id'];
+        $org_id = (int)$args['org_id'];
+        $badge_id = (int)$args['badge_id'];
 
         $badgeDao = new DAO\BadgeDao();
 
@@ -868,8 +868,8 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgTaskComplete(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $orgId = $args['org_id'];
-        $taskId = $args['task_id'];
+        $orgId = (int)$args['org_id'];
+        $taskId = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $userDao = new DAO\UserDao();
@@ -901,8 +901,8 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgTaskReview(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $orgId = $args['org_id'];
-        $taskId = $args['task_id'];
+        $orgId = (int)$args['org_id'];
+        $taskId = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $userDao = new DAO\UserDao();
@@ -1025,8 +1025,8 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgTaskReviews(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $orgId = $args['org_id'];
-        $taskId = $args['task_id'];
+        $orgId = (int)$args['org_id'];
+        $taskId = (int)$args['task_id'];
 
         $viewData = array();
         $taskDao = new DAO\TaskDao();
@@ -1124,7 +1124,7 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function org_members(Request $request, Response $response, $args)
     {
         $adminDao = new DAO\AdminDao();
-        $org_members = $adminDao->getOrgMembers($args['org_id']);
+        $org_members = $adminDao->getOrgMembers((int)$args['org_id']);
         $roles = $adminDao->get_roles(Common\Lib\UserSession::getCurrentUserID())&(SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER);
 
         $data = "\xEF\xBB\xBF" . '"user_id","Given Name/Display Name","Family Name","email","Roles","Language Pairs"' . "\n";
