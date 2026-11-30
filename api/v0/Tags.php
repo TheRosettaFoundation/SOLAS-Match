@@ -64,20 +64,20 @@ class Tags
 
     public static function getTaskForTag(Request $request, Response $response, $args)
     {
-        $tagId = $args['tagId'];
+        $tagId = (int)$args['tagId'];
         $limit = API\Dispatcher::clenseArgs($request, 'limit', 5);
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::getTasksWithTag($tagId, $limit), null);
     }
 
     public static function getTag(Request $request, Response $response, $args)
     {
-        $tagId = $args['tagId'];
+        $tagId = (int)$args['tagId'];
         return API\Dispatcher::sendResponse($response, DAO\TagsDao::getTag($tagId), null);
     }
 
     public static function updateTag(Request $request, Response $response, $args)
     {
-        $tagId = $args['tagId'];
+        $tagId = (int)$args['tagId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Models\Tag");
@@ -86,7 +86,7 @@ class Tags
 
     public static function deleteTag(Request $request, Response $response, $args)
     {
-        $tagId = $args['tagId'];
+        $tagId = (int)$args['tagId'];
         return API\Dispatcher::sendResponse($response, DAO\TagsDao::delete($tagId), null);
     }
 
