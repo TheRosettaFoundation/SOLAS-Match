@@ -290,6 +290,12 @@ class ProjectRouteHandler
             'review_langs' => $review_langs,
             'sme_langs'    => $sme_langs,
             'brief'        => mb_substr($post['project_description'], 0, 20000),
+            'sme_mode'     => 'edit',
+            'project'      => [ // The TWB project the job belongs to (a project may hold several jobs, initially one)
+                'external_ref' => $external_ref,
+                'name'         => mb_substr($post['project_title'], 0, 500),
+                'url'          => Common\Lib\Settings::get('site.location') . "project/$project_id/view/",
+            ],
         ];
         error_log('Katong job payload: ' . json_encode($data));
         $job = Common\Lib\Katong::create_job($data);
@@ -345,34 +351,75 @@ error_log("katong_sync_job_tasks($project_id...)");
             $levels_for_lang[$katong_task['target_lang']][Common\Lib\Katong::level_for_kind($katong_task['kind'])] = 1;
         }
 
-        // Split each language's round 1 Revision step if the Translation step's Weighted Word Count (WWC) is over 2000.
-        // Katong only splits unstarted tasks, so this is done before TWB creates (and makes claimable) the Revision task.
+        // Which languages have a human Translation step (no usable MT: Katong turned the mt task into a translate task, same id)
+        $human_lang = [];
+        $kind_by_uid = [];
+        foreach ($job['tasks'] as $katong_task) {
+            $kind_by_uid[$katong_task['id']] = $katong_task['kind'];
+            if ($katong_task['kind'] === 'translate') $human_lang[$katong_task['target_lang']] = 1;
+        }
+
+        // When the Translation step's hook arrives (MT completed, or MT not possible) its word bands are known. Then, per language:
+        //  - a human Translation task is split if its translation WWC is over 2000
+        //  - the round 1 Revision task is split if its review WWC (from the same Translation step metrics) is over 2000
+        // Katong only splits unstarted tasks, so this is done before TWB creates (and makes claimable) the new tasks.
+        // Until then the language's Revision and SME Review tasks are held back.
         $mt_metrics = []; // target_lang => Translation step task metrics
         $deferred = [];   // target_lang => 1 if the Translation step's word bands are not ready yet
+        $split_translation = []; // Katong task id of a split Translation part 1 => TWB task_id
         $split_done = false;
-        foreach ($job['tasks'] as $katong_task) {
-            if ($katong_task['kind'] !== 'review') continue;
-            if ((empty($katong_task['round']) ? 1 : $katong_task['round']) != 1) continue; // Round 1 only
-            if ($katong_task['status'] !== 'queued' || !empty($katong_task['assignee_id'])) continue;
-            if ((empty($katong_task['part']) ? 1 : $katong_task['part']) != 1 || (isset($katong_task['seg_begin']) && $katong_task['seg_begin'] !== null)) continue; // Already split
-            if ($projectDao->get_memsource_task_by_memsource_uid($katong_task['id'])) continue; // Already in TWB
+        foreach (array_keys($levels_for_lang) as $lang) {
+            $translate_task = null;
+            $review_task = null;
+            foreach ($job['tasks'] as $katong_task) {
+                if ($katong_task['target_lang'] !== $lang) continue;
+                $unstarted = $katong_task['status'] === 'queued'
+                    && (empty($katong_task['assignee_id']) || $katong_task['assignee_id'] == Common\Lib\Katong::default_user_id())
+                    && (empty($katong_task['part']) ? 1 : $katong_task['part']) == 1
+                    && !(isset($katong_task['seg_begin']) && $katong_task['seg_begin'] !== null) // Not already split
+                    && (empty($katong_task['round']) ? 1 : $katong_task['round']) == 1;          // Round 1 only
+                if (!$unstarted) continue;
+                if ($katong_task['kind'] === 'translate') $translate_task = $katong_task;
+                if ($katong_task['kind'] === 'review' && !$projectDao->get_memsource_task_by_memsource_uid($katong_task['id'])) $review_task = $katong_task;
+            }
+            if (!$translate_task && !$review_task) continue;
 
-            $lang = $katong_task['target_lang'];
-            $wwc = $this->katong_translation_wwc($job, $lang, $mt_metrics);
-            if ($wwc === null) {
-                error_log("Katong project $project_id, $lang: Translation step not completed (or word bands empty), Revision/SME deferred");
+            $metrics = $this->katong_translation_step_metrics($job, $lang, $mt_metrics);
+            if ($metrics === null) {
+                error_log("Katong project $project_id, $lang: Translation step not ready (MT not completed, or word bands empty), Revision/SME deferred");
                 $deferred[$lang] = 1;
                 continue;
             }
-            $split_parts = Common\Lib\Katong::split_parts($wwc);
-            error_log("Katong project $project_id, $lang: WWC $wwc " . json_encode($mt_metrics[$lang]['words']['by_band']) . " => $split_parts part(s)");
-            if ($split_parts > 1) {
-                if (Common\Lib\Katong::split_task($katong_task['id'], $split_parts)) $split_done = true;
-                else error_log("Katong split of {$katong_task['id']} into $split_parts parts failed, Revision left as one task");
+            $by_band = ($metrics === false || empty($metrics['words']['by_band'])) ? [] : $metrics['words']['by_band']; // false: MT failed/cancelled => no split
+
+            if ($translate_task) {
+                $wwc = Common\Lib\Katong::weighted_word_count($by_band, Common\Lib\Katong::TRANSLATION_WWC_WEIGHTS);
+                $n = Common\Lib\Katong::split_parts($wwc);
+                error_log("Katong project $project_id, $lang: human Translation WWC $wwc " . json_encode($by_band) . " => $n part(s)");
+                if ($n > 1) {
+                    if (Common\Lib\Katong::split_task($translate_task['id'], $n)) {
+                        $split_done = true;
+                        if ($memsource_task = $projectDao->get_memsource_task_by_memsource_uid($translate_task['id'])) $split_translation[$translate_task['id']] = $memsource_task['task_id'];
+                    } else error_log("Katong split of Translation {$translate_task['id']} into $n parts failed, left as one task");
+                }
+            }
+            if ($review_task) {
+                $wwc = Common\Lib\Katong::weighted_word_count($by_band, Common\Lib\Katong::REVIEW_WWC_WEIGHTS);
+                $n = Common\Lib\Katong::split_parts($wwc);
+                error_log("Katong project $project_id, $lang: Revision WWC $wwc " . json_encode($by_band) . " => $n part(s)");
+                if ($n > 1) {
+                    if (Common\Lib\Katong::split_task($review_task['id'], $n)) $split_done = true;
+                    else error_log("Katong split of Revision {$review_task['id']} into $n parts failed, left as one task");
+                }
             }
         }
         if ($split_done) {
             if ($new_job = Common\Lib\Katong::get_job($katong_project['job_uid'])) $job = $new_job; // Now lists parts 2..n with seg_begin/seg_end
+        }
+
+        // A split Translation task keeps its id as part 1: update the existing TWB task (internalId "L.1", segment range, words)
+        foreach ($job['tasks'] as $katong_task) {
+            if (!empty($split_translation[$katong_task['id']])) $this->katong_update_split_part1($split_translation[$katong_task['id']], $katong_task, $lang_index[$katong_task['target_lang']] + 1, $katong_project['original_filename']);
         }
 
         $parts = [];
@@ -397,11 +444,12 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
             if ($part_number > 1 || isset($katong_task['seg_begin']) && $katong_task['seg_begin'] !== null) $internalId .= ".$part_number";
 
             $words = 0;
-            if ($level == 1 && !empty($mt_metrics[$lang])) $metrics = $mt_metrics[$lang];
-            else $metrics = Common\Lib\Katong::get_task_metrics($katong_task['id']);
+            $unsplit = !(isset($katong_task['seg_begin']) && $katong_task['seg_begin'] !== null);
+            if ($level == 1 && $unsplit && !empty($mt_metrics[$lang])) $metrics = $mt_metrics[$lang]; // Whole language Translation step
+            else $metrics = Common\Lib\Katong::get_task_metrics($katong_task['id']);                  // Own metrics (e.g. a split part)
             if ($metrics) {
                 $words = empty($metrics['words']['total']) ? 0 : $metrics['words']['total'];
-                if ($level == 1) $mt_metrics[$lang] = $metrics;
+                if ($level == 1 && $unsplit) $mt_metrics[$lang] = $metrics;
             }
 
             $parts[] = [
@@ -416,7 +464,7 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
                 'beginIndex'    => isset($katong_task['seg_begin']) && $katong_task['seg_begin'] !== null ? $katong_task['seg_begin'] : 0,
                 'endIndex'      => isset($katong_task['seg_end'])   && $katong_task['seg_end']   !== null ? $katong_task['seg_end']   : 999999,
                 'wordsCount'    => $words,
-                'dateDue'       => $this->katong_task_deadline($project, $level, !empty($levels_for_lang[$lang][3]), empty($katong_task['round']) ? 1 : $katong_task['round']),
+                'dateDue'       => $this->katong_task_deadline($project, $level, !empty($levels_for_lang[$lang][3]), empty($katong_task['round']) ? 1 : $katong_task['round'], !empty($human_lang[$lang])),
             ];
         }
         usort($parts, function ($a, $b) { return [$a['internalId'], $a['workflowLevel']] <=> [$b['internalId'], $b['workflowLevel']]; });
@@ -430,15 +478,25 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
             foreach ($this->katong_created_tasks as $uid => $task_id) {
                 $memsource_task = $projectDao->get_memsource_task($task_id);
                 if ($memsource_task && $memsource_task['workflowLevel'] == 1) {
-                    if ($default_user_id) {
-                        if (!$taskDao->taskIsClaimed($task_id)) $taskDao->claimTaskAndDeny($task_id, $default_user_id, $memsource_task);
-                    } else error_log('Katong: katong.default_user_id is not set, Translation task not claimed');
+                    if ($kind_by_uid[$uid] === 'mt') { // A human Translation task (kind translate) is left for linguists to claim
+                        if ($default_user_id) {
+                            if (!$taskDao->taskIsClaimed($task_id)) $taskDao->claimTaskAndDeny($task_id, $default_user_id, $memsource_task);
+                        } else error_log('Katong: katong.default_user_id is not set, Translation task not claimed');
+                    }
 
-                    // Translation step metrics (word bands for the WWC), with the bands used for the split decision
+                    // Translation step metrics (word bands for the WWC), with the bands used for the split decision (a split part reads its own)
                     $lang = $memsource_task['task'];
-                    $this->katong_save_metrics($task_id, $memsource_task, empty($mt_metrics[$lang]) ? null : $mt_metrics[$lang]);
+                    $unsplit = $memsource_task['endIndex'] == 999999;
+                    $this->katong_save_metrics($task_id, $memsource_task, ($unsplit && !empty($mt_metrics[$lang])) ? $mt_metrics[$lang] : null);
                 }
             }
+        }
+
+        // Translation steps that Katong turned into human translation (no usable MT): unclaim the default user, mark no MT, human deadline
+        foreach ($job['tasks'] as $katong_task) {
+            if ($katong_task['kind'] !== 'translate') continue;
+            $memsource_task = $projectDao->get_memsource_task_by_memsource_uid($katong_task['id']);
+            if ($memsource_task && $memsource_task['mt_used'] != -1) $this->katong_make_human_translation($memsource_task, $project, !empty($levels_for_lang[$katong_task['target_lang']][3]));
         }
 
         // Bring statuses up to date (a hook may have arrived before the task existed in TWB)
@@ -451,18 +509,27 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
     }
 
     /**
-     * Deadline for each step: MT straight away; Revision and SME Review share the time to the project deadline (less a day for the project manager)
+     * Deadline for each step, up to the project deadline less a day for the project manager ($last):
+     *   MT available:      Translation within an hour; Revision 60% of the time if there is SME Review (else $last); SME Review $last
+     *   Human translation: Translation 50% of the time (40% with SME Review); Revision 80% with SME Review (else $last); SME Review $last
      */
-    private function katong_task_deadline($project, $level, $has_sme, $round)
+    private function katong_task_deadline($project, $level, $has_sme, $round, $human_translation = false)
     {
         $deadline = strtotime($project->getDeadline());
         $now = time();
         if ($round > 1) $deadline = max($deadline, $now + 3*24*60*60); // Another round after a reopen
         $total = max(0, $deadline - $now);
         $last = $deadline - min(24*60*60, $total/7);
-        if ($level == 1) $due = min($now + 60*60, $last);
-        elseif ($level == 2 && $has_sme) $due = $now + ($last - $now)*0.6;
-        else $due = $last;
+        $span = max(0, $last - $now);
+        if ($human_translation) {
+            if ($level == 1)                 $due = $now + $span*($has_sme ? 0.4 : 0.5);
+            elseif ($level == 2 && $has_sme) $due = $now + $span*0.8;
+            else                             $due = $last;
+        } else {
+            if ($level == 1)                 $due = min($now + 60*60, $last);
+            elseif ($level == 2 && $has_sme) $due = $now + $span*0.6;
+            else                             $due = $last;
+        }
         return gmdate('Y-m-d\TH:i:s\Z', (int)$due);
     }
 
@@ -489,8 +556,12 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
                     $this->katong_save_metrics($task_id, $memsource_task); // Every step, including Translation (word bands)
                 }
                 break;
+            case 'in_progress': // completed => in_progress after a task reopen (reason in $detail); metrics are read again when it completes again
             case 'needs_rework':
-                if ($taskDao->getTaskStatus($task_id) == Common\Enums\TaskStatusEnum::COMPLETE) $taskDao->setTaskStatus($task_id, Common\Enums\TaskStatusEnum::IN_PROGRESS);
+                if ($taskDao->getTaskStatus($task_id) == Common\Enums\TaskStatusEnum::COMPLETE) {
+                    $taskDao->setTaskStatus($task_id, Common\Enums\TaskStatusEnum::IN_PROGRESS);
+                    error_log("Katong task_id: $task_id reopened ($status): $detail");
+                }
                 break;
             case 'cancelled':
                 $task = $taskDao->getTask($task_id);
@@ -525,37 +596,90 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
     }
 
     /**
-     * Weighted Word Count of a language's Translation step (Katong mt task), from its task metrics.
-     * If the Translation task is already in TWB, its metrics are stored first and the WWC comes from the stored katong_task_metrics.words_by_band.
-     * Returns null until the Translation step is completed (before MT has run, unmatched words may count as "new" rather than "mt",
-     * which would overstate the WWC) or while the word bands are empty. $mt_metrics caches the metrics by language.
-     * If MT failed or was cancelled, returns 0 so the Revision step is created unsplit rather than held back for ever.
+     * Metrics of a language's Translation step (Katong mt or translate task, part 1), once its word bands are final:
+     *  - mt: when MT has completed (before that, unmatched words may count as "new" rather than "mt")
+     *  - translate (human translation, no usable MT): straight away
+     * If the Translation task is already in TWB, its metrics are stored in katong_task_metrics and the returned
+     * words.by_band is the stored words_by_band. $mt_metrics caches the metrics by language.
+     * Returns the metrics, null if not ready (or the word bands are empty), or false if MT failed/was cancelled (no split).
      */
-    private function katong_translation_wwc($job, $lang, &$mt_metrics)
+    private function katong_translation_step_metrics($job, $lang, &$mt_metrics)
     {
+        if (!empty($mt_metrics[$lang])) return $mt_metrics[$lang];
         $projectDao = new DAO\ProjectDao();
         foreach ($job['tasks'] as $katong_task) {
             if (Common\Lib\Katong::level_for_kind($katong_task['kind']) != 1 || $katong_task['target_lang'] !== $lang) continue;
+            if ((empty($katong_task['part']) ? 1 : $katong_task['part']) != 1) continue;
 
             if (in_array($katong_task['status'], ['failed', 'cancelled'])) {
-                error_log("katong_translation_wwc: Translation step {$katong_task['id']} for $lang is {$katong_task['status']}, Revision not split");
-                return 0;
+                error_log("katong_translation_step_metrics: Translation step {$katong_task['id']} for $lang is {$katong_task['status']}, not split");
+                return false;
             }
-            if (!in_array($katong_task['status'], ['completed', 'delivered'])) return null; // Wait for MT to finish (the Translation completed hook syncs again)
+            if ($katong_task['kind'] === 'mt' && !in_array($katong_task['status'], ['completed', 'delivered'])) return null; // Wait for MT to finish
 
             $metrics = Common\Lib\Katong::get_task_metrics($katong_task['id']);
             if (empty($metrics['words']['total'])) return null;
-            $mt_metrics[$lang] = $metrics;
 
             if ($memsource_task = $projectDao->get_memsource_task_by_memsource_uid($katong_task['id'])) {
                 $this->katong_save_metrics($memsource_task['task_id'], $memsource_task, $metrics);
                 $stored = $projectDao->get_katong_task_metrics($memsource_task['task_id']);
-                if (!empty($stored['words_by_band'])) return Common\Lib\Katong::weighted_word_count(json_decode($stored['words_by_band'], true));
+                if (!empty($stored['words_by_band'])) $metrics['words']['by_band'] = json_decode($stored['words_by_band'], true);
             }
-            return Common\Lib\Katong::weighted_word_count(empty($metrics['words']['by_band']) ? [] : $metrics['words']['by_band']);
+            $mt_metrics[$lang] = $metrics;
+            return $metrics;
         }
-        error_log("katong_translation_wwc: no Translation step for $lang");
+        error_log("katong_translation_step_metrics: no Translation step for $lang");
         return null;
+    }
+
+    /**
+     * Katong turned this language's mt task into a human translate task (same id): it is no longer the default user's to do.
+     * Unclaim it (back to Pending Claim for linguists), mark it as not using MT (mt_used -1, which also shows its Work URL),
+     * and give it a human translation deadline. It is never marked complete here.
+     */
+    private function katong_make_human_translation($memsource_task, $project, $has_sme)
+    {
+        $projectDao = new DAO\ProjectDao();
+        $taskDao    = new DAO\TaskDao();
+        $task_id = $memsource_task['task_id'];
+        $default_user_id = Common\Lib\Katong::default_user_id();
+        if ($default_user_id && $taskDao->taskIsClaimed($task_id) && $projectDao->getUserClaimedTask($task_id) == $default_user_id) {
+            $taskDao->unclaimTask($task_id, $default_user_id);
+            error_log("Katong human translation: task_id $task_id unclaimed from default user $default_user_id");
+        }
+        LibAPI\PDOWrapper::call('update_mt_used', LibAPI\PDOWrapper::cleanse($task_id) . ',-1');
+        $projectDao->update_task_due_date($task_id, Common\Lib\Katong::twb_date($this->katong_task_deadline($project, 1, $has_sme, 1, true)));
+        if ($projectDao->is_task_claimable($task_id) && $taskDao->getTaskStatus($task_id) < Common\Enums\TaskStatusEnum::PENDING_CLAIM) $taskDao->setTaskStatus($task_id, Common\Enums\TaskStatusEnum::PENDING_CLAIM);
+        error_log("Katong human translation: task_id $task_id, {$memsource_task['memsource_task_uid']}");
+    }
+
+    /**
+     * A split Katong task becomes part 1 under the same id: update the existing TWB Translation task to match
+     */
+    private function katong_update_split_part1($task_id, $katong_task, $lang_number, $original_filename)
+    {
+        $projectDao = new DAO\ProjectDao();
+        $taskDao    = new DAO\TaskDao();
+        $memsource_task = $projectDao->get_memsource_task($task_id);
+        $internalId = "$lang_number." . (empty($katong_task['part']) ? 1 : $katong_task['part']);
+        $begin = isset($katong_task['seg_begin']) && $katong_task['seg_begin'] !== null ? $katong_task['seg_begin'] : 0;
+        $end   = isset($katong_task['seg_end'])   && $katong_task['seg_end']   !== null ? $katong_task['seg_end']   : 999999;
+        $projectDao->update_memsource_task($task_id, $memsource_task['memsource_task_id'], $memsource_task['task'], $internalId, $begin, $end);
+
+        $task = $taskDao->getTask($task_id);
+        $old_words = $task->getWordCount();
+        $metrics = Common\Lib\Katong::get_task_metrics($katong_task['id']);
+        $words = empty($metrics['words']['total']) ? 0 : $metrics['words']['total'];
+        $task->setTitle(mb_substr("$internalId $original_filename", 0, 128));
+        if ($words) {
+            $task->setWordCount($words);
+            $task->set_word_count_partner_weighted($words);
+            $task->set_word_count_original($words);
+            $task->set_source_quantity($words);
+        }
+        $taskDao->updateTask($task);
+        if ($words && $old_words > 1 && $words != $old_words) $projectDao->increment_used_entitlement($task_id, 0, $words - $old_words); // Parts 2..n add their own words
+        error_log("Katong split Translation part 1: task_id $task_id => $internalId, segments $begin-$end, words $old_words => $words");
     }
 
     public function katongHook(Request $request)
@@ -600,7 +724,12 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
                     break;
                 }
                 $this->katong_apply_status($memsource_task, $data['status'], empty($data['detail']) ? '' : $data['detail']);
-                if ($memsource_task['workflowLevel'] == 1) $this->katong_sync_job_tasks($project_id); // Create Revision/SME tasks deferred until the WWC was known
+                if ($memsource_task['workflowLevel'] == 1) {
+                    if (((!empty($data['kind']) && $data['kind'] === 'translate') || !empty($data['human_translation'])) && $memsource_task['mt_used'] != -1)
+                        error_log("Katong human translation hook for task_id {$memsource_task['task_id']}");
+                    // MT completed, or MT not possible (human translation): split the Translation/Revision steps if needed and create the deferred tasks
+                    $this->katong_sync_job_tasks($project_id);
+                }
                 break;
             case 'job.reopened': // Creates a round 2 review task per language: a new Revision task in TWB
                 $this->katong_sync_job_tasks($project_id);

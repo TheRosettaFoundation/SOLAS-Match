@@ -2550,6 +2550,26 @@ error_log("Create PO ref: $result");
         return [$deliverable['body'], Common\Lib\Katong::deliverable_filename($original_filename, $katong_project['deliverable_format'])];
     }
 
+    /**
+     * Can this completed Katong task be reopened? Not an MT Translation step, and no overlapping later step
+     * (same language, higher workflowLevel) In Progress or Complete (Katong refuses once a later step has begun)
+     */
+    public function katong_can_reopen($task, $memsource_task)
+    {
+        if (empty($memsource_task) || $task->getTaskStatus() != Common\Enums\TaskStatusEnum::COMPLETE) return 0;
+        if (!$this->is_katong_task($task->getId())) return 0;
+        if ($memsource_task['workflowLevel'] == 1 && $memsource_task['mt_used'] != -1) return 0; // MT, not a human translation
+        $top_level = $this->get_top_level($memsource_task['internalId']);
+        foreach ($this->get_tasks_for_project($task->getProjectId()) as $project_task) {
+            if ($top_level != $this->get_top_level($project_task['internalId'])) continue;
+            if ($project_task['workflowLevel'] <= $memsource_task['workflowLevel']) continue;
+            if (($memsource_task['beginIndex'] <= $project_task['endIndex']) && ($project_task['beginIndex'] <= $memsource_task['endIndex'])) { // Overlap
+                if (in_array($project_task['task-status_id'], [Common\Enums\TaskStatusEnum::IN_PROGRESS, Common\Enums\TaskStatusEnum::COMPLETE])) return 0;
+            }
+        }
+        return 1;
+    }
+
     public function get_katong_task_metrics($task_id)
     {
         $result = LibAPI\PDOWrapper::call('get_katong_task_metrics', LibAPI\PDOWrapper::cleanse($task_id));

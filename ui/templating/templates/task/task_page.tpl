@@ -88,6 +88,15 @@
               <a href="{$matecat_url}" target="_blank" class="btn btn-orange mt-2">Work URL</a>
             {/if}
 
+            {if !empty($katong_can_reopen) && ($roles & ($SITE_ADMIN + $PROJECT_OFFICER + $VOLUNTEER_PO + $NGO_ADMIN + $NGO_PROJECT_OFFICER))}
+              <form method="post" action="{urlFor name="task-view" options="task_id.$task_id"}" class="d-inline"
+                    onsubmit="return confirm('Reopen this completed task?\n\nIt will be put back In Progress in Katong so that it can be reworked (reason: Needs rework). Its later steps cannot start until it is completed again.\n\nAre you sure?');">
+                <input type="hidden" name="katong_reopen" value="1" />
+                {if isset($sesskey)}<input type="hidden" name="sesskey" value="{$sesskey}" />{/if}
+                <button type="submit" class="btn btn-outline-danger mt-2">Reopen</button>
+              </form>
+            {/if}
+
             {if ($roles & ($SITE_ADMIN + $PROJECT_OFFICER + $VOLUNTEER_PO + $NGO_ADMIN + $NGO_PROJECT_OFFICER))}
               <a href="{urlFor name="task-alter" options="task_id.$task_id"}" class='btn btn-orange mt-2'><img src="{urlFor name='home'}ui/img/edit.svg" alt="edit-icon" class="me-2">Edit task details</a>
             {/if}

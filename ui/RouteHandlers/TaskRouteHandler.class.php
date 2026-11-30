@@ -1084,6 +1084,23 @@ class TaskRouteHandler
             $post = $request->getParsedBody();
             if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'taskView')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
 
+            if (isset($post['katong_reopen']) && ($roles & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | NGO_ADMIN | NGO_PROJECT_OFFICER))) {
+                if ($projectDao->katong_can_reopen($task, $memsource_task)) {
+                    [$code, $result] = Common\Lib\Katong::reopen_task($memsource_task['memsource_task_uid'], 'Needs rework');
+                    if ($code == 200) {
+                        $taskDao->setTaskStatus($task_id, Common\Enums\TaskStatusEnum::IN_PROGRESS);
+                        $taskDao->set_memsource_status($task_id, $memsource_task['memsource_task_uid'], 'reopened');
+                        $task = $taskDao->getTask($task_id);
+                        error_log("Katong reopen task_id: $task_id by $user_id");
+                        UserRouteHandler::flashNow('success', 'The task has been reopened in Katong and is In Progress again.');
+                    } elseif ($code == 409) {
+                        UserRouteHandler::flashNow('error', 'Katong refused to reopen this task because a later step has already begun.' . (empty($result['detail']) ? '' : ' ' . htmlspecialchars($result['detail'], ENT_COMPAT, 'UTF-8')));
+                    } else {
+                        UserRouteHandler::flashNow('error', "Katong could not reopen this task (error $code).");
+                    }
+                } else UserRouteHandler::flashNow('error', 'This task can no longer be reopened.');
+            }
+
             if (($roles & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | NGO_ADMIN | NGO_PROJECT_OFFICER)) && isset($post['published'])) {
                 if ($post['published']) {
                     $task->setPublished(1);
@@ -1379,6 +1396,7 @@ class TaskRouteHandler
                 'steps' => $projectDao->find_all_workflow_steps($task),
                 'language_style' => array_merge($userDao->get_content_items(null, 4, null, null, 1, "[\"{$task->getTargetLocale()->getLanguageCode()}\"]", null, null, null, 0), $userDao->get_content_items(null, 3, null, null, 1, null, null, null, null, 0)),
                 'mt_used' => $projectDao->is_task_using_mt($task, $memsource_task),
+                'katong_can_reopen' => $projectDao->katong_can_reopen($task, $memsource_task),
                 'review_done' => $task->getTaskStatus() == Common\Enums\TaskStatusEnum::COMPLETE && $details_claimant && $userDao->get_review_done($task_id, $details_claimant->getId()),
         ));
 

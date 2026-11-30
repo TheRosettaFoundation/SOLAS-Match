@@ -82,3 +82,31 @@ organisation go to Katong. All other organisations keep using Phrase, with no ch
     below WWC/n.
   - Katong allows at most 20 parts.
   - Round-2 reviews (after a reopen) are not split.
+
+## Project, human translation and reopening (Katong API update)
+
+- **Create job.** The job is created with:
+  - a `project` object: `external_ref` is the same as the job's `external_ref`, `name` is the same as its `title`, and `url` is `{site.location}project/{project_id}/view/`;
+  - `sme_mode: "edit"`.
+
+  `quality_check`, `tm_ids`, `termbase_ids` and `reference_file_ids` are not sent.
+- **Human translation.** If a language has no usable MT, Katong turns its `mt` task into a `translate` task with the same id. It sends `task.status_changed` with `kind: translate`, `status: queued` and `human_translation: true`. TWB then:
+  - removes the default user's claim, so the task is Pending Claim and linguists can claim it or be assigned (Katong role `translator`);
+  - sets `mt_used = -1`, which also shows its Work URL;
+  - gives it a human-translation deadline;
+  - never marks it complete itself.
+- **Splitting when the Translation step's hook arrives.** This happens when MT completes, or when MT is not possible. The Translation step's metrics are read and saved, then:
+  - A human Translation task is split if
+    `WWC = 0.10*tm_101 + 0.20*tm_100 + 0.35*fuzzy_95_99 + 0.60*fuzzy_85_94 + 0.80*fuzzy_75_84 + 0.60*mt + 1.00*new` is over 2000.
+    Part 1 keeps the existing TWB task (internal id "L.1", its segment range and words). Parts 2..n become new Translation tasks.
+  - The round-1 Revision task is split if the review WWC, from the same Translation-step metrics, is over 2000.
+  - In both cases the number of parts is `floor(WWC/2000) + 1`, at most 20.
+- **Deadlines with human translation.** The time to the project deadline (less a day for the project manager) is shared:
+  - Translation gets 50%, or 40% if the language has SME Review;
+  - Revision gets up to 80% if there is SME Review;
+  - SME Review gets the rest.
+- **Reopen.** On the task page, `SITE_ADMIN`, `PROJECT_OFFICER`, `VOLUNTEER_PO`, `NGO_ADMIN` and `NGO_PROJECT_OFFICER` see a "Reopen" button next to the Work URL. It appears on completed Katong Revision, SME Review and human Translation tasks, when no overlapping later step is In Progress or Complete.
+  - After a confirmation, it calls `POST /v1/tasks/{id}/reopen` with `{"reason": "Needs rework"}` and sets the same TWB task back to In Progress. No new task is created.
+  - Katong's `task.status_changed` (completed → in_progress) does the same, so a reopen made in Katong is also reflected.
+  - When the task completes again, its metrics are read again (`katong_task_metrics` and `post_analysis_s`).
+  - If Katong refuses with 409, the error is shown and nothing changes.

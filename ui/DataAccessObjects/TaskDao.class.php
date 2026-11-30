@@ -458,7 +458,8 @@ error_log("createTaskDirectly: $args");
     public function get_matecat_url_regardless($task, $memsource_task)
     {
         if (empty($memsource_task)) return '';
-        if ($katong_url = $this->get_katong_url($memsource_task)) return $memsource_task['workflowLevel'] != 1 ? $katong_url : '';
+        // Katong: no Work URL for an MT Translation step (done by machine), but a human Translation step (mt_used -1) has one
+        if ($katong_url = $this->get_katong_url($memsource_task)) return ($memsource_task['workflowLevel'] != 1 || $memsource_task['mt_used'] == -1) ? $katong_url : '';
         if (strpos($this->siteApi, 'twbplatform')) return "https://twbplatform.org/simplesaml/saml2/idp/SSOService.php?spentityid=https://eu.phrase.com/idm/saml/hoKMZESrFauJjF1hpLXwwo&RelayState=https://cloud.memsource.com/web/job/{$memsource_task['memsource_task_uid']}/translate";
         else                                 return "https://dev.translatorswb.org/simplesaml/saml2/idp/SSOService.php?spentityid=https://eu.phrase.com/idm/saml/5w166eozpDWHg3OKbfYvxm&RelayState=https://cloud.memsource.com/web/job/{$memsource_task['memsource_task_uid']}/translate";
     }

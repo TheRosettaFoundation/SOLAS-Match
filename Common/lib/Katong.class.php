@@ -26,10 +26,12 @@ class Katong
 
     const LEVEL_TO_ROLE = [1 => 'translator', 2 => 'reviewer', 3 => 'reviewer'];
 
-    // Weighted Word Count (WWC) weights per Katong word band (from the Translation step's task metrics)
-    const WWC_WEIGHTS = ['tm_101' => 0.15, 'tm_100' => 0.25, 'fuzzy_95_99' => 0.40, 'fuzzy_85_94' => 0.60, 'fuzzy_75_84' => 0.75, 'mt' => 0.80, 'new' => 1.00];
+    // Weighted Word Count (WWC) weights per Katong word band, applied to the Translation step's task metrics.
+    // Bands without a weight (e.g. "file", a translation already in an uploaded XLIFF) count 0.
+    const REVIEW_WWC_WEIGHTS      = ['tm_101' => 0.15, 'tm_100' => 0.25, 'fuzzy_95_99' => 0.40, 'fuzzy_85_94' => 0.60, 'fuzzy_75_84' => 0.75, 'mt' => 0.80, 'new' => 1.00];
+    const TRANSLATION_WWC_WEIGHTS = ['tm_101' => 0.10, 'tm_100' => 0.20, 'fuzzy_95_99' => 0.35, 'fuzzy_85_94' => 0.60, 'fuzzy_75_84' => 0.80, 'mt' => 0.60, 'new' => 1.00];
 
-    // A round 1 Revision step with a WWC above this is split so each part averages less than it
+    // A round 1 Revision step, or a human Translation step, with a WWC above this is split so each part averages less than it
     const SPLIT_WWC = 2000;
 
     // Katong accepts 2..20 parts
@@ -225,14 +227,15 @@ error_log("assign_task($task_uid, $assignee_id, $display_name, $role, $deadline 
     }
 
     /**
-     * WWC = 0.15*tm_101 + 0.25*tm_100 + 0.40*fuzzy_95_99 + 0.60*fuzzy_85_94 + 0.75*fuzzy_75_84 + 0.80*mt + 1.00*new
+     * Review WWC (default)  = 0.15*tm_101 + 0.25*tm_100 + 0.40*fuzzy_95_99 + 0.60*fuzzy_85_94 + 0.75*fuzzy_75_84 + 0.80*mt + 1.00*new
+     * Translation WWC       = 0.10*tm_101 + 0.20*tm_100 + 0.35*fuzzy_95_99 + 0.60*fuzzy_85_94 + 0.80*fuzzy_75_84 + 0.60*mt + 1.00*new (TRANSLATION_WWC_WEIGHTS)
      * $by_band: words.by_band from task metrics (or katong_task_metrics.words_by_band decoded); missing bands count 0, unknown bands are ignored
      */
-    public static function weighted_word_count($by_band)
+    public static function weighted_word_count($by_band, $weights = self::REVIEW_WWC_WEIGHTS)
     {
         if (!is_array($by_band)) return 0;
         $wwc = 0;
-        foreach (self::WWC_WEIGHTS as $band => $weight) {
+        foreach ($weights as $band => $weight) {
             if (!empty($by_band[$band])) $wwc += $weight*$by_band[$band];
         }
         return $wwc;
@@ -260,6 +263,15 @@ error_log("assign_task($task_uid, $assignee_id, $display_name, $role, $deadline 
         [$code, $result] = self::request('POST', "tasks/$task_uid/split", ['parts' => (int)$parts]);
         if ($code != 200 || !is_array($result)) return 0;
         return $result;
+    }
+
+    /**
+     * Put a completed translate, review or SME task back in progress (same id). Returns [http_code, result]; 409 once a later step has begun
+     */
+    public static function reopen_task($task_uid, $reason)
+    {
+        [$code, $result] = self::request('POST', "tasks/$task_uid/reopen", ['reason' => mb_substr($reason, 0, 2000)]);
+        return [$code, $result];
     }
 
     public static function get_task_metrics($task_uid)
