@@ -549,7 +549,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
         global $template_data;
         $statsDao = new DAO\StatisticsDao();
 
-        $template_data['pos'] = $statsDao->deal_id_report($args['deal_id']);
+        $template_data['pos'] = $statsDao->deal_id_report((int)$args['deal_id']);
         return UserRouteHandler::render('admin/deal_id_report.tpl', $response);
     }
 
@@ -640,7 +640,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
 
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'set_invoice_paid')) $result = 0;
-        if ($result) $taskDao->set_invoice_paid($args['invoice_number']);
+        if ($result) $taskDao->set_invoice_paid((int)$args['invoice_number']);
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
         return $response->withHeader('Content-Type', 'application/json');
@@ -652,7 +652,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
 
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'set_invoice_bounced')) $result = 0;
-        if ($result) $taskDao->set_invoice_bounced($args['invoice_number']);
+        if ($result) $taskDao->set_invoice_bounced((int)$args['invoice_number']);
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
         return $response->withHeader('Content-Type', 'application/json');
@@ -664,7 +664,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
 
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'set_invoice_revoked')) $result = 0;
-        if ($result) $taskDao->set_invoice_revoked($args['invoice_number']);
+        if ($result) $taskDao->set_invoice_revoked((int)$args['invoice_number']);
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
         return $response->withHeader('Content-Type', 'application/json');
@@ -676,7 +676,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
 
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'set_piem_text')) $result = 0;
-        if ($result) $taskDao->set_piem_text($args['invoice_number'], $request->getParsedBody()['piem_text']);
+        if ($result) $taskDao->set_piem_text((int)$args['invoice_number'], $request->getParsedBody()['piem_text']);
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
         return $response->withHeader('Content-Type', 'application/json');
