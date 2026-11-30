@@ -81,7 +81,7 @@ class TagRouteHandler
     public function tagSubscribe(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $id = $args['id'];
+        $id = (int)$args['id'];
         $subscribe = $args['subscribe'];
         $sesskey = $args['sesskey'];
 
@@ -129,7 +129,7 @@ class TagRouteHandler
     public function tagDetails(Request $request, Response $response, $args)
     {
         global $template_data;
-        $id = $args['id'];
+        $id = (int)$args['id'];
 
         $tagDao = new DAO\TagDao();
         $projectDao = new DAO\ProjectDao();
