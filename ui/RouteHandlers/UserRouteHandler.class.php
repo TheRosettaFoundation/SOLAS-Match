@@ -2832,23 +2832,36 @@ error_log("dummy: $dummy");//(**)
         if (!$show_create_memsource_user && ($roles & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER)) && !$userDao->get_memsource_user($user_id) && in_array($adminDao->get_roles($user_id), [LINGUIST, NGO_LINGUIST, LINGUIST | NGO_LINGUIST]))
             $show_create_memsource_user = 2;
 
+        $user_orgs = $userDao->find_all_orgs_for_user($user_id);
+        $linguist_orgs_for_admin = [];
+        if ($user_orgs) {
+            $logged_in_user_orgs = $userDao->find_all_orgs_for_user($loggedInUserId);
+            $admin_orgs = [];
+            foreach ($logged_in_user_orgs as $logged_in_user_org)
+               if ($logged_in_user_org['roles']&(NGO_ADMIN | NGO_PROJECT_OFFICER)) $admin_orgs[$logged_in_user_org['id']] = 1;
+            foreach ($user_orgs as $user_org)
+                if (!empty($admin_orgs[$user_org['id']])) $linguist_orgs_for_admin[] = $user_org['id'];
+        }
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
             if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'userPublicProfile')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
 
-            if (isset($post['revokeBadge']) && isset($post['badge_id']) && $post['badge_id'] != "") {
-                $badge_id = $post['badge_id'];
+            if (isset($post['revokeBadge']) && isset($post['badge_id']) && $post['badge_id'] != "" && ($private_access || $roles&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER))) {
+                $badge_id = (int)$post['badge_id'];
                 $userDao->removeUserBadge($user_id, $badge_id);
             }
 
             if (isset($post['revoke'])) {
-                $org_id = $post['org_id'];
+                $org_id = (int)$post['org_id'];
+              if ($private_access || $roles&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER) || in_array($org_id, $linguist_orgs_for_admin)) {
                 $adminDao->adjust_org_admin($user_id, $org_id, NGO_ADMIN | NGO_PROJECT_OFFICER | NGO_LINGUIST, 0);
                 $adminDao->adjust_org_admin($user_id, 0, 0, LINGUIST);
                 error_log("$user_id Leave Organisation $org_id (by $loggedInUserId)");
+              }
             }
 
-            if (isset($post['referenceRequest'])) {
+            if (isset($post['referenceRequest']) && $private_access) {
                 $userDao->requestReferenceEmail($user_id);
                 $template_data = array_merge($template_data, array("requestSuccess" => true));
             }
@@ -2885,7 +2898,7 @@ error_log("result: $result");//(**)
                 UserRouteHandler::flashNow('success', 'Posted to Asana');
             }
 
-            if (isset($post['PrintRequest']) || isset($post['PrintRequestLetter'])) {
+            if ((isset($post['PrintRequest']) || isset($post['PrintRequestLetter'])) && $roles&(SITE_ADMIN | COMMUNITY_OFFICER)) {
                 $request_type = 0;
                 if (isset($post['PrintRequestLetter'])) $request_type = 1;
                 $userDao->insert_print_request($user_id, $request_type, $loggedInUserId);
@@ -2979,17 +2992,6 @@ error_log("result: $result");//(**)
 
         $archivedJobs = $userDao->getUserArchivedTasks($user_id, 0, 10);
         $user_tags = $userDao->getUserTags($user_id);
-        $user_orgs = $userDao->find_all_orgs_for_user($user_id);
-        $linguist_orgs_for_admin = [];
-        if ($user_orgs) {
-            $logged_in_user_orgs = $userDao->find_all_orgs_for_user($loggedInUserId);
-            $admin_orgs = [];
-            foreach ($logged_in_user_orgs as $logged_in_user_org)
-               if ($logged_in_user_org['roles']&(NGO_ADMIN | NGO_PROJECT_OFFICER)) $admin_orgs[$logged_in_user_org['id']] = 1;
-            foreach ($user_orgs as $user_org)
-                if (!empty($admin_orgs[$user_org['id']])) $linguist_orgs_for_admin[] = $user_org['id'];
-        }
-
         $badges = $userDao->getUserBadges($user_id);
         $userQualifiedPairs = $userDao->getUserQualifiedPairs($user_id);
 
