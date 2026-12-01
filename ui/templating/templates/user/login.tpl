@@ -183,6 +183,7 @@
   </a>
 
             </fieldset>
+            {if isset($sesskey)}<input type="hidden" name="sesskey" value="{$sesskey}" />{/if}
         </form>
 
         <div class="d-flex align-items-center mt-4 mb-4"><div class="flex-fill border-top border-1 border-dark-subtle " ></div><div class=" text-center mx-4 text-muted">{Localisation::getTranslation('ff_or_continue')} </div><div class=" flex-fill border-top border-1 border-dark-subtle" ></div> </div>
@@ -210,6 +211,7 @@
 
             <div class="fs-5 text-muted text-center mt-2 "> <a href='{urlFor name="register"}' class="link-grayish link-offset-2 link-offset-3-hover link-underline-grayish link-underline-opacity-0 link-underline-opacity-75-hover"> {Localisation::getTranslation('ff_dont_acc')}</a> </div>
 
+            {if isset($sesskey)}<input type="hidden" name="sesskey" value="{$sesskey}" />{/if}
         </form>
 
     </div>

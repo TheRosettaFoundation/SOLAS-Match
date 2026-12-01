@@ -19,6 +19,7 @@
 		<button type="submit" name="allOrgs" class="btn btn-inverse">
   		   <i class="icon-list icon-white"></i> {Localisation::getTranslation('common_list_all')}
 		</button>
+    {if isset($sesskey)}<input type="hidden" name="sesskey" value="{$sesskey}" />{/if}
     </form>
 
 {if isset($foundOrgs)}

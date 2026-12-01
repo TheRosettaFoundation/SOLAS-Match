@@ -49,6 +49,7 @@
                <img src="{urlFor name='home'}ui/img/setting-5.svg" alt="Con" class="me-2">{Localisation::getTranslation('index_filter_task_stream')}
             </button>
             </div>
+            {if isset($sesskey)}<input type="hidden" name="sesskey" value="{$sesskey}" />{/if}
         </form>
     {/if}
 

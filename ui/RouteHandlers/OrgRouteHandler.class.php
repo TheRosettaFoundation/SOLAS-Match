@@ -828,8 +828,11 @@ error_log("Tarjimly JSON: $result_json");//(**)
         $orgDao = new DAO\OrganisationDao();
         $foundOrgs = array();
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'orgSearch')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
 
             if (isset($post['search_name']) && $post['search_name'] != '') {
                 $foundOrgs = $orgDao->searchForOrgByName(urlencode($post['search_name']));
@@ -845,6 +848,7 @@ error_log("Tarjimly JSON: $result_json");//(**)
         }
 
         $template_data = array_merge($template_data, [
+            'sesskey' => $sesskey,
                     'foundOrgs'     => $foundOrgs
         ]);
 

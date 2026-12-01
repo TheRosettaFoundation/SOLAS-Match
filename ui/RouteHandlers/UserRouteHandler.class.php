@@ -1009,8 +1009,11 @@ class UserRouteHandler
         </script>';
         $template_data = array_merge($template_data, array('extra_scripts' => $extra_scripts));
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST' && sizeof($request->getParsedBody()) > 2 && !$error) {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'register')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             $ip = $_SERVER['REMOTE_ADDR'];
             // post request to Google recaptcha server
             $data = array('secret' => $google_secret_key, 'response' => $post['g-recaptcha-response']);
@@ -1097,6 +1100,7 @@ error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
         $template_data = array_merge($template_data, [
             'siteLocation' => Common\Lib\Settings::get('site.location'),
             'tarjimly' => Common\Lib\Settings::get('tarjimly.url'),
+            'sesskey' => $sesskey,
         ]);
         return UserRouteHandler::render('user/register.tpl', $response);
     }
@@ -1152,8 +1156,11 @@ error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
         $user = $result[0];
         $email = $user['email'];
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'emailVerification')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             if (isset($post['verify'])) {
                 $ch = curl_init(Common\Lib\Settings::get('tarjimly.url') . '/api/v3/admins/users?email=' . urlencode($email));
                 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
@@ -1221,7 +1228,7 @@ error_log("result_json: $result_json");//(**)
             }
         }
 
-        $template_data = array_merge($template_data, ['uuid' => $uuid]);
+        $template_data = array_merge($template_data, ['uuid' => $uuid, 'sesskey' => $sesskey]);
 
         return UserRouteHandler::render('user/email.verification.tpl', $response);
     }
@@ -1414,9 +1421,12 @@ error_log("result_json: $result_json");//(**)
     {
         global $app, $template_data;
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         $error = null;
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'login')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
 
             if (isset($post['login']) && !empty($post['email'] && !empty($post['password']))) {
                 $user = 0;
@@ -1483,6 +1493,7 @@ error_log('Google login JSON:' . print_r($json, 1));//(**)
         $template_data = array_merge($template_data, [
             'siteLocation' => Common\Lib\Settings::get('site.location'),
             'tarjimly' => Common\Lib\Settings::get('tarjimly.url'),
+            'sesskey' => $sesskey,
         ]);
         return UserRouteHandler::render('user/login.tpl', $response);
     }

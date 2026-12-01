@@ -260,8 +260,11 @@ class TaskRouteHandler
         $offset = ($currentScrollPage - 1) * $itemsPerScrollPage;
         $topTasksCount = 0;
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'claimedTasks')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
 
             if (isset($post['taskTypes'])) {
                 $selectedTaskType = $post['taskTypes'];
@@ -441,6 +444,7 @@ class TaskRouteHandler
             'lastScrollPage' => $lastScrollPage,
             'extra_scripts' => $extra_scripts,
             'taskviews' => $taskDao->get_taskviews_for_user($user_id, ...$tasksIds),
+            'sesskey' => $sesskey,
         ));
         return UserRouteHandler::render('task/claimed-tasks.tpl', $response);
     }
