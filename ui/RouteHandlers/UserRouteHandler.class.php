@@ -1328,8 +1328,11 @@ error_log("result_json: $result_json");//(**)
         $admin_id = Common\Lib\UserSession::getCurrentUserID();
         $roles = $adminDao->get_roles($admin_id, $org_id);
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'invite_admins')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             $email = $post['email'];
             if (in_array($post['role'], [2, 3, 4, 8]) && ($roles&(SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN) || ($roles&NGO_PROJECT_OFFICER && ($post['role'] != NGO_ADMIN))) && Lib\Validator::validateEmail($email)) {
                 $userExist = $userDao->getUserByEmail($email, null);
@@ -1357,6 +1360,7 @@ error_log("result_json: $result_json");//(**)
             'org_id' => $org_id,
             'roles' => $roles,
             'ngo_reg_link' => $userDao->get_ngo_reg_link("$org_id"),
+            'sesskey' => $sesskey,
             ]);
         return UserRouteHandler::render('user/invite-admin.tpl', $response);
     }
@@ -1369,10 +1373,13 @@ error_log("result_json: $result_json");//(**)
         $userDao = new DAO\UserDao();
         $admin_id = Common\Lib\UserSession::getCurrentUserID();
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'invite_site_admins')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             $email = $post['email'];
-            if ($post['role'] !== SITE_ADMIN && Lib\Validator::validateEmail($email)) {
+            if (($post['role'] == PROJECT_OFFICER || $post['role'] == COMMUNITY_OFFICER) && Lib\Validator::validateEmail($email)) {
                 $userExist = $userDao->getUserByEmail($email, null);
                 if ($userExist) {
                     if ($userDao->isUserVerified($userExist->getId())) {
@@ -1390,6 +1397,7 @@ error_log("result_json: $result_json");//(**)
 
         $template_data = array_merge($template_data, [
             'sent' => $adminDao->get_special_registration_records(0),
+            'sesskey' => $sesskey,
             ]);
         return UserRouteHandler::render('user/invite-site-admin.tpl', $response);
     }
