@@ -315,13 +315,10 @@ class Middleware
         $project = $projectDao->getProject($task->getProjectId());
         if ($adminDao->get_roles($user_id, $project->getOrganisationId()) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER)) return $handler->handle($request);
 
-        if ($claimant = $taskDao->getUserClaimedTask($task_id)) {
-            if ($user_id != $claimant->getId()) {
-                \SolasMatch\UI\RouteHandlers\UserRouteHandler::flash('error', Localisation::getTranslation('common_error_already_claimed'));
-                return $app->getResponseFactory()->createResponse()->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor('home'));
-            }
-        }
-        return $handler->handle($request);
+        if (($claimant = $taskDao->getUserClaimedTask($task_id)) && $user_id == $claimant->getId()) return $handler->handle($request);
+
+        \SolasMatch\UI\RouteHandlers\UserRouteHandler::flash('error', Localisation::getTranslation('common_error_already_claimed'));
+        return $app->getResponseFactory()->createResponse()->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor('home'));
     }
 
     public function authUserForOrg(Request $request, RequestHandler $handler, $community = 0)
