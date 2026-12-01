@@ -1331,7 +1331,7 @@ error_log("result_json: $result_json");//(**)
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
             $email = $post['email'];
-            if ((($roles&(SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN)) || $post['role'] != NGO_ADMIN) && Lib\Validator::validateEmail($email)) {
+            if (in_array($post['role'], [2, 3, 4, 8]) && ($roles&(SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN) || ($roles&NGO_PROJECT_OFFICER && ($post['role'] != NGO_ADMIN))) && Lib\Validator::validateEmail($email)) {
                 $userExist = $userDao->getUserByEmail($email, null);
                 if ($userExist) {
                     if ($userDao->isUserVerified($userExist->getId())) {
