@@ -29,7 +29,18 @@ class JSONSerializer extends Serializer
     {
         if ($data == null || $data == '') return null;
         if (is_null($type)) return $data;
-        return unserialize($data);
+        return unserialize($data, ['allowed_classes' => [
+            'SolasMatch\Common\Protobufs\Models\Task',
+            'SolasMatch\Common\Protobufs\Models\Project',
+            'SolasMatch\Common\Protobufs\Models\Organisation',
+            'SolasMatch\Common\Protobufs\Models\User',
+            'SolasMatch\Common\Protobufs\Models\UserPersonalInformation',
+            'SolasMatch\Common\Protobufs\Models\UserTaskStreamNotification',
+            'SolasMatch\Common\Protobufs\Models\Badge',
+            'SolasMatch\Common\Protobufs\Emails\OrgFeedback',
+            'SolasMatch\Common\Protobufs\Models\Tag',
+            'SolasMatch\Common\Protobufs\Models\BannedUser',
+            'SolasMatch\Common\Protobufs\Models\BannedOrganisation']]);
     }
     
     public function getContentType()
