@@ -18,14 +18,18 @@ class UserDao
         $parts = explode(' ', $_SERVER['HTTP_AUTHORIZATION']);
         if (empty($parts[1])) return null;
         $token = $parts[1];
-        $key = hex2bin($token);
-        $iv = substr($key, -16);
-        $encrypted = substr($key, 0, -18);
-        $user_id_time = openssl_decrypt($encrypted, 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), 0, $iv);
+        $c = hex2bin($token);
+        $iv = substr($c, 0, 16);
+        $hmac = substr($c, 16, 32);
+        $ciphertext_raw = substr($c, 48);
+        $user_id_time = openssl_decrypt($ciphertext_raw, 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), OPENSSL_RAW_DATA, $iv);
+        $user_id_time = substr($user_id_time, 16);
         $user_id_time = explode(';', $user_id_time);
         if (empty($user_id_time[1])) return null;
         $user_id = $user_id_time[0];
+        $calcmac = hash_hmac('sha256', $ciphertext_raw, base64_decode(Common\Lib\Settings::get('badge.key')), true);
         if (time() > $user_id_time[1] + 24*60*60) return null;
+        if (!hash_equals($hmac, $calcmac)) return null;
         return self::getUser($user_id);
     }
     

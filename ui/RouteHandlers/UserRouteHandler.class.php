@@ -1243,9 +1243,10 @@ error_log("result_json: $result_json");//(**)
         $user_id = $user['id'];
         Common\Lib\UserSession::setSession($user_id);
 
-        $iv = openssl_random_pseudo_bytes(openssl_cipher_iv_length('aes-256-cbc'));
-        $encrypted = openssl_encrypt("$user_id;" . time(), 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), 0, $iv);
-        Common\Lib\UserSession::setAccessToken(bin2hex("$encrypted::$iv"));
+        $iv = openssl_random_pseudo_bytes(16);
+        $ciphertext_raw = openssl_encrypt("$iv$user_id;" . time(), 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), OPENSSL_RAW_DATA, $iv);
+        $hmac = hash_hmac('sha256', $ciphertext_raw, base64_decode(Common\Lib\Settings::get('badge.key')), true);
+        Common\Lib\UserSession::setAccessToken(bin2hex("$iv$hmac$ciphertext_raw"));
 
         $request_url = null;
         if ($login) {
