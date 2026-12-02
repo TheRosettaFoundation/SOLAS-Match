@@ -40,7 +40,16 @@ class JSONSerializer extends Serializer
             'SolasMatch\Common\Protobufs\Emails\OrgFeedback',
             'SolasMatch\Common\Protobufs\Models\Tag',
             'SolasMatch\Common\Protobufs\Models\BannedUser',
-            'SolasMatch\Common\Protobufs\Models\BannedOrganisation']]);
+            'SolasMatch\Common\Protobufs\Models\BannedOrganisation',
+            'SolasMatch\Common\Protobufs\Models\Locale',
+            'SolasMatch\Common\Protobufs\Models\Language',
+            'SolasMatch\Common\Protobufs\Models\Country',
+            'SolasMatch\Common\Protobufs\Models\TaskMetadata',
+            'SolasMatch\Common\Protobufs\Models\ProjectFile',
+            'SolasMatch\Common\Protobufs\Models\TaskMetadata',
+            'SolasMatch\Common\Protobufs\Models\TaskReview',
+            'SolasMatch\Common\Protobufs\Models\Statistic',
+            'SolasMatch\Common\Protobufs\Models\ArchivedTask']]);
     }
     
     public function getContentType()
