@@ -1846,7 +1846,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
                              $extension = substr($projectFileName, $extensionStartIndex + 1);
                              $extension = strtolower($extension);
                              $projectFileName = substr($projectFileName, 0, $extensionStartIndex + 1) . $extension;
-                            if (!in_array($extension, ['docx', 'xslx', 'pptx', 'odt', 'txt', 'csv'])) {
+                            if (!in_array($extension, ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv'])) {
                                 error_log("Project File wrong extension $projectFileName ($user_id): " . $post['project_title']);
                                 $success = false;
                             }
@@ -1865,7 +1865,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
                         }
                         }
                         if (!$success) {
-                            UserRouteHandler::flashNow('error', 'File upload stopped by extension, only DOCX, XSLX, PPTX, ODT, TXT and CSV file types are allowed.');
+                            UserRouteHandler::flashNow('error', 'File upload stopped by extension, only DOCX, XLSX, PPTX, ODT, TXT and CSV file types are allowed.');
                             try {
                                 $projectDao->deleteProject($project->getId());
                             } catch (\Exception $e) {
@@ -2137,14 +2137,14 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
                 $ext = substr($filename, $ext_index + 1);
                 $ext = strtolower($ext);
                 $filename = substr($filename, 0, $ext_index + 1) . $ext;
-                if ($ext_index <= 0 || !in_array($ext, ['docx', 'xslx', 'pptx', 'odt', 'txt', 'csv'])) {
+                if ($ext_index <= 0 || !in_array($ext, ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv'])) {
                     LibAPI\PDOWrapper::call('deleteProject', "$project_id");
                     $response->getBody()->write(json_encode(['error' => 'File extension not allowed']));
                     return $response->withHeader('Content-Type', 'application/json');
                 }
                 $destination = Common\Lib\Settings::get('files.upload_path') . "proj-$project_id/";
                 if (!file_exists($destination)) mkdir($destination, 0755);
-                $mimes = ['docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'xslx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'odt' => 'application/vnd.oasis.opendocument.text', 'csv' => 'text/csv'];
+                $mimes = ['docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 'odt' => 'application/vnd.oasis.opendocument.text', 'csv' => 'text/csv'];
                 $mime = !empty($mimes[$ext]) ? $mimes[$ext] : 'text/plain';
                 LibAPI\PDOWrapper::call('addProjectFile', "$project_id,$user_id," . LibAPI\PDOWrapper::cleanseNullOrWrapStr($filename) . ',' . LibAPI\PDOWrapper::cleanseNullOrWrapStr($filename) . ",'$mime'");
 
