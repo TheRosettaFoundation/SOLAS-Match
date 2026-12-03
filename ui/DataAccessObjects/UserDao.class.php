@@ -1001,32 +1001,6 @@ error_log("claimTask_shell($userId, $taskId)");
         return '';
     }
 
-    public function createPersonalInfo($userId, $personalInfo)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/$userId/personalInfo";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\UserPersonalInformation",
-            $request,
-            Common\Enums\HttpMethodEnum::POST,
-            $personalInfo
-        );
-        return $ret;
-    }
-    
-    public function updatePersonalInfo($userId, $personalInfo)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/$userId/personalInfo";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\UserPersonalInformation",
-            $request,
-            Common\Enums\HttpMethodEnum::PUT,
-            $personalInfo
-        );
-        return $ret;
-    }
-    
     public function getBannedComment($email)
     {
         $ret = null;

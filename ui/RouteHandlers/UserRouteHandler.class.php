@@ -1642,7 +1642,7 @@ error_log("dummy: $dummy");//(**)
 
             $user_personal_info->setFirstName($post['first_name']);
             $user_personal_info->setLastName($post['last_name']);
-            $userDao->updatePersonalInfo($user_id, $user_personal_info);
+            $userDao->saveUserPersonalInformation($user_personal_info);
             array_key_exists('newsletter_consent', $post) ? $userDao->insert_communications_consent($user_id, 1) : $userDao->insert_communications_consent($user_id, 0);
             if ($userDao->terms_accepted($user_id) < 2) $userDao->update_terms_accepted($user_id, 2);
 
@@ -1916,7 +1916,7 @@ error_log("dummy: $dummy");//(**)
                     }
 
                     $userDao->updateUser($user);
-                    $userDao->updatePersonalInfo($user_id, $userPersonalInfo);
+                    $userDao->saveUserPersonalInformation($userPersonalInfo);
 
                     if (isset($post['interval'])) {
                         if ($post['interval'] == 0 || $post['interval'] == 10) {
@@ -2639,7 +2639,7 @@ error_log("dummy: $dummy");//(**)
 
                 try {
                     $userDao->updateUser($user);
-                    $userDao->updatePersonalInfo($user_id, $userPersonalInfo);
+                    $userDao->saveUserPersonalInformation($userPersonalInfo);
 
                     if (!empty($post['communications_consent'])) $userDao->insert_communications_consent($user_id, 1);
                     else                                         $userDao->insert_communications_consent($user_id, 0);

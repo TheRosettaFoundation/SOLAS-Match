@@ -157,16 +157,6 @@ class Users
             '\SolasMatch\API\V0\Users:getUserTrackedProjects')
             ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
 
-        $app->post(
-            '/api/v0/users/{userId}/personalInfo/',
-            '\SolasMatch\API\V0\Users:createUserPersonalInfo')
-            ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
-
-        $app->put(
-            '/api/v0/users/{userId}/personalInfo/',
-            '\SolasMatch\API\V0\Users:updateUserPersonalInfo')
-            ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
-
         $app->get(
             '/api/v0/users/{uuid}/registered/',
             '\SolasMatch\API\V0\Users:getRegisteredUser');
@@ -501,25 +491,6 @@ class Users
     {
         $userId = (int)$args['userId'];
         $data = DAO\UserDao::getTrackedProjects($userId);
-        return API\Dispatcher::sendResponse($response, $data, null);
-    }
-
-    public static function createUserPersonalInfo(Request $request, Response $response, $args)
-    {
-        $userId = (int)$args['userId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Models\UserPersonalInformation");
-        return API\Dispatcher::sendResponse($response, DAO\UserDao::savePersonalInfo($data), null);
-    }
-
-    public static function updateUserPersonalInfo(Request $request, Response $response, $args)
-    {
-        $userId = (int)$args['userId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\UserPersonalInformation');
-        $data = DAO\UserDao::savePersonalInfo($data);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 

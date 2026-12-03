@@ -439,28 +439,6 @@ class UserDao
         return null;
     }
     
-    public static function savePersonalInfo($userInfo)
-    {
-        $ret = null;
-        $args = Lib\PDOWrapper::cleanseNull($userInfo->getId()).",".
-            Lib\PDOWrapper::cleanseNull($userInfo->getUserId()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getFirstName()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getLastName()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getMobileNumber()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getBusinessNumber()).",".
-            Lib\PDOWrapper::cleanseNull($userInfo->getLanguagePreference()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getJobTitle()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getAddress()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getCity()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getCountry()).','.
-            Lib\PDOWrapper::cleanseNull($userInfo->getReceiveCredit() ? 1 : 0);
-        $result = Lib\PDOWrapper::call("userPersonalInfoInsertAndUpdate", $args);
-        if ($result) {
-            $ret = Common\Lib\ModelFactory::buildModel("UserPersonalInformation", $result[0]);
-        }
-        return $ret;
-    }
-
     public static function deleteUser($user_id)
     {
         $user = self::getUser($user_id);
