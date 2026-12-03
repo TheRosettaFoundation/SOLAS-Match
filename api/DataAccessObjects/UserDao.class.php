@@ -250,24 +250,6 @@ class UserDao
     }
     
     /*
-        Get all users with $badge assigned
-    */
-    public static function getUsersWithBadge($badge_ID)
-    {
-        $ret = null;
-        $args = Lib\PDOWrapper::cleanse($badge_ID);
-        $result = Lib\PDOWrapper::call("getUsersWithBadge", $args);
-        if ($result) {
-            $ret = array();
-            foreach ($result as $row) {
-                $ret[] = Common\Lib\ModelFactory::buildModel("User", $row);
-            }
-        }
-        
-        return $ret;
-    }
-
-    /*
      * Checks if a user has a particular badge
     */
     public static function userHasBadge($badge_ID, $user_id)

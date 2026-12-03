@@ -125,27 +125,6 @@ class Middleware
         return self::return_error($request, 'The user does not have permission to access the current resource authenticateUserForOrgTask');
     }
 
-    //Is the current user a member of the Organisation who created the Badge in question
-    public static function authenticateUserForOrgBadge(Request $request, RequestHandler $handler)
-    {
-        if (is_null(DAO\UserDao::getLoggedInUser())) return self::return_error($request, 'The Authorization header does not match the current user or the user does not have permission to access the current resource authenticateUserForOrgBadge');
-        $user = DAO\UserDao::getLoggedInUser();
-        $userId = $user->getId();
-
-        $routeContext = RouteContext::fromRequest($request);
-        $route = $routeContext->getRoute();
-        $badgeId = (int)$route->getArgument('badgeId');
-        $badge = DAO\BadgeDao::getBadge($badgeId);
-        $orgId = $badge->getOwnerId();
-                    
-        // cases where the orgId is null signify a system badge
-        // badge ids 6, 7, 8... refer to the user controlled system badges
-        if ($orgId != null && (DAO\AdminDao::get_roles($userId, $orgId) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER))) return $handler->handle($request);
-        elseif ($orgId == null && in_array($badgeId, array(6, 7, 8, 10, 11, 12, 13))) return $handler->handle($request);
-
-        return self::return_error($request, 'The user does not have permission to access the current resource authenticateUserForOrgBadge');
-    }
-
     //Does the user id (given to through the route) match the current user or is the current
     //user a member of the Organisation who created the Badge in question
     public static function authenticateUserOrOrgForOrgBadge(Request $request, RequestHandler $handler)

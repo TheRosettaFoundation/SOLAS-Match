@@ -97,11 +97,6 @@ class Users
             '/api/v0/users/{userId}/verified/',
             '\SolasMatch\API\V0\Users:isUserVerified');
 
-        $app->post(
-            '/api/v0/users/{userId}/badges/',
-            '\SolasMatch\API\V0\Users:addUserbadges')
-            ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
-
         $app->get(
             '/api/v0/users/{userId}/tags/',
             '\SolasMatch\API\V0\Users:getUserTags')
@@ -184,11 +179,6 @@ class Users
             '/api/v0/users/isBlacklistedForTask/{userId}/{taskId}/',
             '\SolasMatch\API\V0\Users:isBlacklistedForTask')
             ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
-
-        $app->put(
-            '/api/v0/users/assignBadge/{email}/{badgeId}/',
-            '\SolasMatch\API\V0\Users:assignBadge')
-            ->add('\SolasMatch\API\Lib\Middleware:authenticateUserForOrgBadge');
 
         $app->put(
             '/api/v0/users/NotifyRegistered/{userId}/',
@@ -345,15 +335,6 @@ class Users
         $userId = (int)$args['userId'];
         $ret = DAO\UserDao::isUserVerified($userId);
         return API\Dispatcher::sendResponse($response, $ret, null);
-    }
-
-    public static function addUserbadges(Request $request, Response $response, $args)
-    {
-        $userId = (int)$args['userId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\Badge');
-        return API\Dispatcher::sendResponse($response, DAO\BadgeDao::assignBadge($userId, $data->getId()), null);
     }
 
     public static function removeUserTaskStreamNotification(Request $request, Response $response, $args)
@@ -535,16 +516,6 @@ class Users
         return API\Dispatcher::sendResponse($response, DAO\UserDao::isBlacklistedForTask($userId, $taskId), null);
     }
     
-    public static function assignBadge(Request $request, Response $response, $args)
-    {
-        $email = $args['email'];
-        $badgeId = (int)$args['badgeId'];
-        $ret = false;
-        $user = DAO\UserDao::getUser(null, $email);
-        $ret = DAO\BadgeDao::assignBadge($user->getId(), $badgeId);
-        return API\Dispatcher::sendResponse($response, $ret, null);
-    }
-
     public static function getUserClaimedTasksCount(Request $request, Response $response, $args)
     {
         $userId = (int)$args['userId'];
