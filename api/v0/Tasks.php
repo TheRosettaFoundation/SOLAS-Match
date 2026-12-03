@@ -27,10 +27,6 @@ class Tasks
             '\SolasMatch\API\V0\Tasks:sendOrgFeedback')
             ->add('\SolasMatch\API\Lib\Middleware:authenticateUserForOrgTask');
 
-        $app->put(
-            '/api/v0/tasks/{taskId}/sendOrgFeedbackDeclined/',
-            '\SolasMatch\API\V0\Tasks:sendOrgFeedbackDeclined');
-
         $app->get(
             '/api/v0/tasks/{taskId}/tags/',
             '\SolasMatch\API\V0\Tasks:getTasksTags');
@@ -88,30 +84,6 @@ class Tasks
         $client = new Common\Lib\APIHelper('.json');
         $feedbackData = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Emails\OrgFeedback");
         Lib\Notify::sendOrgFeedback($feedbackData);
-        return API\Dispatcher::sendResponse($response, null, null);
-    }
-
-    // If DECLINED status comes from Memsource, notify claimant
-    public static function sendOrgFeedbackDeclined(Request $request, Response $response, $args)
-    {
-        $taskId = (int)$args['taskId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $feedbackData = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Emails\OrgFeedback');
-        $task_id     = $feedbackData->getTaskId();
-        $claimant_id = $feedbackData->getClaimantId();
-        $user_id     = $feedbackData->getUserId();
-        $feedback    = $feedbackData->getFeedback();
-
-        $pos = strpos($feedback, '::');
-        $data = substr($feedback, 0, $pos);
-        $feedback = substr($feedback, $pos + 2);
-        $feedbackData->setFeedback($feedback);
-
-        $task_claimant_user = DAO\TaskDao::decrypt_to_verify_integrity($data);
-        if ($task_claimant_user === "$task_id,$claimant_id,$user_id") Lib\Notify::sendOrgFeedback($feedbackData);
-        else error_log("Security mismatch: $task_claimant_user !== $task_id,$claimant_id,$user_id");
-
         return API\Dispatcher::sendResponse($response, null, null);
     }
 
