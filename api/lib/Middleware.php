@@ -25,23 +25,6 @@ class Middleware
         }
     }
 
-    public static function registerValidation(Request $request, RequestHandler $handler)
-    {
-        $routeContext = RouteContext::fromRequest($request);
-        $route = $routeContext->getRoute();
-        $email = $route->getArgument('email');
-        if (!empty($email) && isset($_SERVER['HTTP_X_CUSTOM_AUTHORIZATION'])) {
-            $headerHash = $_SERVER['HTTP_X_CUSTOM_AUTHORIZATION'];
-            $openidHash = md5($email.substr(Common\Lib\Settings::get("session.site_key"), 0, 20));
-            if ($headerHash != $openidHash) {
-                return self::return_error($request, 'The user does not have permission to access the current resource registerValidation');
-            }
-        } else {
-            if (is_null(DAO\UserDao::getLoggedInUser())) return self::return_error($request, 'The Authorization header does not match the current user or the user does not have permission to access the current resource registerValidation');
-        }
-        return $handler->handle($request);
-    }
-    
     // Does the user Id match the Id of the resources owner
     public static function authUserOwnsResource(Request $request, RequestHandler $handler)
     {

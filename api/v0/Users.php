@@ -211,11 +211,6 @@ class Users
             ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
 
         $app->get(
-            '/api/v0/users/getByEmail/{email}/email/',
-            '\SolasMatch\API\V0\Users:getUserByEmail')
-            ->add('\SolasMatch\API\Lib\Middleware:registerValidation');
-
-        $app->get(
             '/api/v0/users/getCurrentUser/',
             '\SolasMatch\API\V0\Users:getCurrentUser');
 
@@ -583,13 +578,6 @@ class Users
     {
         $userId = (int)$args['userId'];
         $data = DAO\TaskDao::getUserTasksCount($userId);
-        return API\Dispatcher::sendResponse($response, $data, null);
-    }
-
-    public static function getUserByEmail(Request $request, Response $response, $args)
-    {
-        $email = $args['email'];
-        $data = DAO\UserDao::getUser(null, $email);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 

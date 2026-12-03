@@ -1038,13 +1038,12 @@ class UserRouteHandler
                 error_log("Spam response from Google empty ip: $ip");
             }
 
-            $temp = md5($post['email'] . substr(Common\Lib\Settings::get("session.site_key"), 0, 20));
             Common\Lib\UserSession::clearCurrentUserID();
             if (!Lib\Validator::validateEmail($post['email']) || ($email && $post['email'] != $email)) {
                 $error = Lib\Localisation::getTranslation('register_1');
             } elseif (!Lib\TemplateHelper::isValidPassword($post['password'])) {
                 $error = Lib\Localisation::getTranslation('register_2');
-            } elseif ($user = $userDao->getUserByEmail($post['email'], $temp)) {
+            } elseif ($user = $userDao->getUserByEmail($post['email'])) {
                 if ($userDao->isUserVerified($user->getId())) {
                     $error = sprintf(Lib\Localisation::getTranslation('register_3'), $app->getRouteCollector()->getRouteParser()->urlFor('login'));
                 } else {
@@ -1343,7 +1342,7 @@ error_log("result_json: $result_json");//(**)
             if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'invite_admins')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             $email = $post['email'];
             if (in_array($post['role'], [2, 3, 4, 8]) && ($roles&(SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN) || ($roles&NGO_PROJECT_OFFICER && ($post['role'] != NGO_ADMIN))) && Lib\Validator::validateEmail($email)) {
-                $userExist = $userDao->getUserByEmail($email, null);
+                $userExist = $userDao->getUserByEmail($email);
                 if ($userExist) {
                     if ($userDao->isUserVerified($userExist->getId())) {
                         if ($adminDao->get_roles($userExist->getId(), $org_id)&(NGO_ADMIN | NGO_PROJECT_OFFICER | NGO_LINGUIST)) UserRouteHandler::flashNow('error', 'A user with this email is already in this organization.');
@@ -1388,7 +1387,7 @@ error_log("result_json: $result_json");//(**)
             if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'invite_site_admins')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             $email = $post['email'];
             if (($post['role'] == PROJECT_OFFICER || $post['role'] == COMMUNITY_OFFICER) && Lib\Validator::validateEmail($email)) {
-                $userExist = $userDao->getUserByEmail($email, null);
+                $userExist = $userDao->getUserByEmail($email);
                 if ($userExist) {
                     if ($userDao->isUserVerified($userExist->getId())) {
                         $adminDao->adjust_org_admin($userExist->getId(), 0, 0, $post['role']);

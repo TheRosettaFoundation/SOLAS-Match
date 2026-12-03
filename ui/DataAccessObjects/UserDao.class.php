@@ -56,20 +56,13 @@ class UserDao extends BaseDao
         return $ret;
     }
     
-    public function getUserByEmail($email, $headerHash = null)
+    public function getUserByEmail($email)
     {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/getByEmail/$email/email";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\User",
-            $request,
-            Common\Enums\HttpMethodEnum::GET,
-            null,
-            null,
-            null,
-            array("X-Custom-Authorization:$headerHash")
-        );
-        return $ret;
+        if (!empty($email)) {
+            $result = LibAPI\PDOWrapper::call('getUser', 'null,null,' . LibAPI\PDOWrapper::cleanseWrapStr($email) . ',null,null,null,null,null,null');
+            if (!empty($result)) return Common\Lib\ModelFactory::buildModel('User', $result[0]);
+        }
+        return null;
     }
 
     public function isUserVerified($userId)

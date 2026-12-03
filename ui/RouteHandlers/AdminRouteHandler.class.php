@@ -275,7 +275,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
             }
             if (($roles & (SITE_ADMIN | COMMUNITY_OFFICER)) && isset($post['banUser']) && $post['userEmail'] != '') {
                 $bannedUser = new Common\Protobufs\Models\BannedUser();
-                $user = $userDao->getUserByEmail(urlencode(trim($post['userEmail'])));
+                $user = $userDao->getUserByEmail(trim($post['userEmail']));
                 
                 $bannedUser->setUserId($user->getId());
                 $bannedUser->setUserIdAdmin($userId);
@@ -293,7 +293,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
                 $adminDao->unBanUser($post['userId']);
             }
             if (($roles & (SITE_ADMIN | COMMUNITY_OFFICER)) && isset($post['deleteUser']) && $post['userEmail'] != '') {
-                $user = $userDao->getUserByEmail(urlencode(trim($post['userEmail'])));
+                $user = $userDao->getUserByEmail(trim($post['userEmail']));
                 if (!is_null($user)) {
                     $userDao->deleteUser($user->getId());
                     UserRouteHandler::flashNow(
@@ -309,7 +309,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
             }
             if (($roles & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER)) && isset($post['revokeTask']) && $post['revokeTask'] != '') {
                 $taskId = filter_var($post['taskId'], FILTER_VALIDATE_INT);
-                $userToRevokeFrom = $userDao->getUserByEmail(urlencode(trim($post['userEmail'])));
+                $userToRevokeFrom = $userDao->getUserByEmail(trim($post['userEmail']));
                 if ($taskId && !is_null($userToRevokeFrom)) {
                     $task = $taskDao->getTask($taskId);
                     $projectDao = new DAO\projectDao();
