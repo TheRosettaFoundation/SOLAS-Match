@@ -201,24 +201,20 @@ class OrgRouteHandler
 
                 try {
                     $result = LibAPI\PDOWrapper::call('organisationInsertAndUpdate', 'null,' .
-                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['homepage']) . ',' .
-                        LibAPI\PDOWrapper::cleanseWrapStr($post['name']) . ',' .
-                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['description']) . ',' .
-                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['email']) . ',' .
-                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['facebook']) . ',' .
-                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['linkedin']) . ',' .
-                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['address']) . ',' .
-                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['twitter']));
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getHomepage()) . ',' .
+                        LibAPI\PDOWrapper::cleanseWrapStr($org->getName()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getBiography()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getEmail()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getAddress()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getCity()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getCountry()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getRegionalFocus()));
                     if (!empty($result)) $new_org = Common\Lib\ModelFactory::buildModel('Organisation', $result[0]);
                     else throw new Common\Exceptions\SolasMatchException('Name conflict', Common\Enums\HttpStatusEnum::CONFLICT);
                     if ($new_org) {
                         $org_id = $new_org->getId();
-
-                DAO\AdminDao::add_org_TWB_contact($org_id, $user_id);
-                Lib\Notify::sendOrgCreatedNotifications($org_id);
-
-
-
+                        LibAPI\PDOWrapper::call('add_org_TWB_contact', Lib\PDOWrapper::cleanse($org_id) . ',' . Lib\PDOWrapper::cleanse($user_id));
+                        LibAPI\PDOWrapper::call('insert_queue_request', "3,100,0,0,$org_id,0,0,0,''"); // OrgCreatedNotificationRequest
                         $org_name = $org->getName();
                         $org_biography = $org->getBiography();
                         error_log("createOrg(, $user_id): $org_id, $org_name");

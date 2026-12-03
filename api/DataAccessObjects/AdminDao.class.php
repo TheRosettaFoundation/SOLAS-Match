@@ -16,11 +16,6 @@ require_once __DIR__."/../../api/lib/PDOWrapper.class.php";
 
 class AdminDao
 {
-    public static function add_org_TWB_contact($org_id, $user_id)
-    {
-        Lib\PDOWrapper::call('add_org_TWB_contact', Lib\PDOWrapper::cleanse($org_id) . ',' . Lib\PDOWrapper::cleanse($user_id));
-    }
-
     //! Bans a User to stop them from logging in
     /*!
       Ban a User to stop them from logging in. Users can only be banned by site admins. Bans can last
