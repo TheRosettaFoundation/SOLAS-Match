@@ -200,70 +200,25 @@ class OrgRouteHandler
                 $projectDao = new DAO\ProjectDao();
 
                 try {
-                    $new_org = $orgDao->createOrg($org, $user_id);
-
-
-[[
-    public function createOrg($org, $userId)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/orgs";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\Organisation",
-            $request,
-            Common\Enums\HttpMethodEnum::POST,
-            $org
-        );
-        switch($this->client->getResponseCode()) {
-            default:
-                return $ret;
-        
-            case Common\Enums\HttpStatusEnum::CONFLICT:
-                throw new Common\Exceptions\SolasMatchException($ret, $this->client->getResponseCode());
-                break;
-        }
-    }
-    public static function createOrg(Request $request, Response $response)
-    {
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Models\Organisation");
-        $data->setId("");
-        $org = null;
-        $name = $data->getName();
-        //Is org name already in use?
-        if (DAO\OrganisationDao::getOrg(null, $name) != null) {
-            return API\Dispatcher::sendResponse($response, null, Common\Enums\HttpStatusEnum::CONFLICT);
-        } else {
-            $org = DAO\OrganisationDao::insertAndUpdate($data);
-            $user = DAO\UserDao::getLoggedInUser();
-            if (!is_null($org) && $org->getId() > 0) {
-                DAO\AdminDao::add_org_TWB_contact($org->getId(), $user->getId());
-                Lib\Notify::sendOrgCreatedNotifications($org->getId());
-            }
-            return API\Dispatcher::sendResponse($response, $org, null);
-        }
-    }
-
-
-
-
-                $result = LibAPI\PDOWrapper::call('organisationInsertAndUpdate', 'null,' .
-                    LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['homepage']) . ',' .
-                    LibAPI\PDOWrapper::cleanseWrapStr($post['name']) . ',' .
-                    LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['description']) . ',' .
-                    LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['email']) . ',' .
-                    LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['facebook']) . ',' .
-                    LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['linkedin']) . ',' .
-                    LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['address']) . ',' .
-                    LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['twitter']));
-                if (!empty($result)) {
-                    $org_id = $result[0]['id'];
-]]
-
-
+                    $result = LibAPI\PDOWrapper::call('organisationInsertAndUpdate', 'null,' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['homepage']) . ',' .
+                        LibAPI\PDOWrapper::cleanseWrapStr($post['name']) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['description']) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['email']) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['facebook']) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['linkedin']) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['address']) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($post['twitter']));
+                    if (!empty($result)) $new_org = Common\Lib\ModelFactory::buildModel('Organisation', $result[0]);
+                    else throw new Common\Exceptions\SolasMatchException('Name conflict', Common\Enums\HttpStatusEnum::CONFLICT);
                     if ($new_org) {
                         $org_id = $new_org->getId();
+
+                DAO\AdminDao::add_org_TWB_contact($org_id, $user_id);
+                Lib\Notify::sendOrgCreatedNotifications($org_id);
+
+
+
                         $org_name = $org->getName();
                         $org_biography = $org->getBiography();
                         error_log("createOrg(, $user_id): $org_id, $org_name");
