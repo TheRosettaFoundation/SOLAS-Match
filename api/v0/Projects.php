@@ -71,11 +71,6 @@ class Projects
             '/api/v0/projects/{projectId}/',
             '\SolasMatch\API\V0\Projects:getProject');
 
-        $app->put(
-            '/api/v0/projects/{projectId}/',
-            '\SolasMatch\API\V0\Projects:updateProject')
-            ->add('\SolasMatch\API\Lib\Middleware:authenticateUserForOrgProject');
-
         $app->delete(
             '/api/v0/projects/{projectId}/',
             '\SolasMatch\API\V0\Projects:deleteProject')
@@ -165,15 +160,6 @@ class Projects
         $title = $args['title'];
         $orgId = (int)$args['orgId'];
         return API\Dispatcher::sendResponse($response, DAO\ProjectDao::getProjectByNameAndOrganisation($title, $orgId), null);
-    }
-
-    public static function updateProject(Request $request, Response $response, $args)
-    {
-        $projectId = (int)$args['projectId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\Project');
-        return API\Dispatcher::sendResponse($response, DAO\ProjectDao::save($data), null);
     }
 
     public static function deleteProject(Request $request, Response $response, $args)

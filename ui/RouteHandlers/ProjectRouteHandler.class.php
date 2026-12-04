@@ -1427,7 +1427,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
 
                 try {
                     error_log('projectAlter: ' . $project->getId());
-                    $project = $projectDao->updateProject($project);
+                    $project = $projectDao->updateProjectDirectly($project);
                 } catch (\Exception $e) {
                     $project = null;
                 }

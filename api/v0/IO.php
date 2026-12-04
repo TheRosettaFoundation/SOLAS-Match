@@ -211,7 +211,7 @@ class IO
         error_log("saveProjectFile($projectId, $filename, $userId...)");
         $data = (string)$request->getBody();
         try {
-            $token = self::saveProjectFileToFs($projectId, $data, urldecode($filename), $userId);
+            $token = self::saveProjectFileToFs($projectId, $data, str_replace(['..', '/'], '', urldecode($filename)), $userId);
             error_log('CREATED');
             return API\Dispatcher::sendResponse($response, $token, Common\Enums\HttpStatusEnum::CREATED);
         } catch (Exception $e) {
@@ -228,7 +228,7 @@ class IO
         $data = (string)$request->getBody();
 
         try {
-            self::saveProjectImageFileToFs($projectId, $data, urldecode($filename), $userId);
+            self::saveProjectImageFileToFs($projectId, $data, str_replace(['..', '/'], '', urldecode($filename)), $userId);
             return API\Dispatcher::sendResponse($response, null, Common\Enums\HttpStatusEnum::CREATED);
         } catch (Exception $e) {
             return API\Dispatcher::sendResponse($response, $e->getMessage(), $e->getCode());
