@@ -103,15 +103,6 @@ class UserDao
         UserSession::destroySession();
     }
 
-    public static function getCurrentUser()
-    {
-        $ret = null;
-        if ($user_id = UserSession::getCurrentUserId()) {
-                $ret = self::getUser($user_id);
-        }
-        return $ret;
-    }
-
     public static function isLoggedIn()
     {
         return (!is_null(UserSession::getCurrentUserId()));

@@ -161,11 +161,6 @@ class Users
             '\SolasMatch\API\V0\Users:finishRegistration');
 
         $app->get(
-            '/api/v0/users/email/{email}/getBannedComment/',
-            '\SolasMatch\API\V0\Users:getBannedComment')
-            ->add('\SolasMatch\API\Lib\Middleware:authenticateIsUserBanned');
-
-        $app->get(
             '/api/v0/users/subscribedToTask/{userId}/{taskId}/',
             '\SolasMatch\API\V0\Users:userSubscribedToTask')
             ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
@@ -189,10 +184,6 @@ class Users
             '/api/v0/users/getClaimedTasksCount/{userId}/',
             '\SolasMatch\API\V0\Users:getUserClaimedTasksCount')
             ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
-
-        $app->get(
-            '/api/v0/users/getCurrentUser/',
-            '\SolasMatch\API\V0\Users:getCurrentUser');
 
         $app->put(
             '/api/v0/users/{userId}/',
@@ -523,12 +514,6 @@ class Users
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
-    public static function getCurrentUser(Request $request, Response $response)
-    {
-        $user = DAO\UserDao::getLoggedInUser();
-        return API\Dispatcher::sendResponse($response, $user, null);
-    }
-
     public static function getUser(Request $request, Response $response, $args)
     {
         $userId = (int)$args['userId'];
@@ -563,20 +548,6 @@ class Users
     {
         if ($args['key'] != Common\Lib\Settings::get('tarjimly.twb_key')) return API\Dispatcher::sendResponse($response, null, null);
         return self::deleteUser($request, $response, $args);
-    }
-
-    public static function getBannedComment(Request $request, Response $response, $args)
-    {
-        $email = $args['email'];
-        $client = new Common\Lib\APIHelper('.json');
-        
-        $user = DAO\UserDao::getUser(null, $email);
-        $userId = $user->getId();
-        $bannedUser = AdminDao::getBannedUser($userId);
-        $bannedUser = $bannedUser[0];
-        $comment = $bannedUser->getComment();
-        
-        return API\Dispatcher::sendResponse($response, $comment, null);
     }
 }
 

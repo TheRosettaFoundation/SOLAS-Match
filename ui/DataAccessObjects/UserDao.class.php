@@ -985,14 +985,6 @@ error_log("claimTask_shell($userId, $taskId)");
         return '';
     }
 
-    public function getBannedComment($email)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/email/$email/getBannedComment";
-        $ret = $this->client->call(null, $request, Common\Enums\HttpMethodEnum::GET);
-        return $ret;
-    }
-    
     public function createUserQualifiedPair($user_id, $language_code_source, $country_code_source, $language_code_target, $country_code_target, $qualification_level)
     {
         LibAPI\PDOWrapper::call('createUserQualifiedPair',

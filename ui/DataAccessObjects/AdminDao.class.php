@@ -43,16 +43,13 @@ class AdminDao extends BaseDao
 
     public function getBannedUsers()
     {
-        $request = "{$this->siteApi}v0/admins/getBannedUsers";
-        $response = $this->client->call(array("\SolasMatch\Common\Protobufs\Models\BannedUser"), $request);
-        return $response;
-    }
-    
-    public function getBannedUser($userId)
-    {
-        $request = "{$this->siteApi}v0/admins/getBannedUser/$userId";
-        $response = $this->client->call("\SolasMatch\Common\Protobufs\Models\BannedUser", $request);
-        return $response;
+        $result = LibAPI\PDOWrapper::call('getBannedUser', 'null,null,null,null,null');
+        if (empty($result)) $result = [];
+        $users = [];
+        foreach ($result as $row) {
+            $users[] = Common\Lib\ModelFactory::buildModel('BannedUser', $row);
+        }
+        return $users;
     }
     
     public function getBannedOrgs()
