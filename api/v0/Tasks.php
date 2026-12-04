@@ -47,11 +47,6 @@ class Tasks
             ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
 
         $app->get(
-            '/api/v0/tasks/{taskId}/user/',
-            '\SolasMatch\API\V0\Tasks:getUserClaimedTask')
-            ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
-
-        $app->get(
             '/api/v0/tasks/{taskId}/timeClaimed/',
             '\SolasMatch\API\V0\Tasks:getClaimedTime')
             ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
@@ -121,13 +116,6 @@ class Tasks
         } else {
             $data = DAO\TaskDao::taskIsClaimed($taskId);
         }
-        return API\Dispatcher::sendResponse($response, $data, null);
-    }
-
-    public static function getUserClaimedTask(Request $request, Response $response, $args)
-    {
-        $taskId = (int)$args['taskId'];
-        $data = DAO\TaskDao::getUserClaimedTask($taskId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 

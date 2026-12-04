@@ -86,11 +86,11 @@ class TaskDao extends BaseDao
         return $response;
     }
 
-    public function getUserClaimedTask($taskId)
+    public function getUserClaimedTask($task_id)
     {
-        $request = "{$this->siteApi}v0/tasks/$taskId/user";
-        $response = $this->client->call("\SolasMatch\Common\Protobufs\Models\User", $request);
-        return $response;
+        $result = LibAPI\PDOWrapper::call('getUserClaimedTask', LibAPI\PDOWrapper::cleanse($task_id));
+        if (empty($result)) return null;
+        return Common\Lib\ModelFactory::buildModel('User', $result[0]);
     }
 
     public function getTaskReviews($taskId)
