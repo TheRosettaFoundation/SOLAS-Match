@@ -1467,7 +1467,7 @@ error_log('un/pw login JSON:' . print_r($json, 1));//(**)
                 $result_json = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("Google login errno: $errno, responseCode: $responseCode");//(**)
+                error_log("Google login errno: $errno, responseCode: $responseCode");
                 $json = 0;
                 if ($responseCode == 200) $json = json_decode($result_json, true);
                 if ($errno || $responseCode != 200 || empty($json)) {
@@ -1475,7 +1475,6 @@ error_log("Google login errno: $errno, responseCode: $responseCode");//(**)
                     return $response->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor('home'));
                 } else {
                     $json = json_decode($result_json, true);
-error_log('Google login JSON:' . print_r($json, 1));//(**)
                     $email = $json['email'];
                     $user = $this->create_user_or_login($json, $email, 1); // Google Login
                     error_log("Google Sign-In, Login: $email");
