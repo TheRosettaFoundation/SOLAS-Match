@@ -316,7 +316,7 @@ error_log("un/pw verify manually bulk-create errno: $errno, responseCode: $respo
                     if ($projectDao->getUserClaimedTask($taskId) != $userToRevokeFrom->getId()) {
                         UserRouteHandler::flashNow('revokeTaskError', Lib\Localisation::getTranslation('site_admin_dashboard_revoke_task_error_no_claim'));
                     } else {
-                        $adminDao->revokeTaskFromUser($taskId, $userId);
+                        $adminDao->revokeTaskFromUser($taskId, $userToRevokeFrom->getId());
                         UserRouteHandler::flashNow(
                             "revokeTaskSuccess",
                             Lib\Localisation::getTranslation('site_admin_dashboard_revoke_task_success'));
