@@ -678,12 +678,10 @@ class TaskRouteHandler
     public function downloadTaskExternal(Request $request, Response $response, $args)
     {
         global $app;
-        $taskId = (int)$args['task_id'];
-
         $taskDao = new DAO\TaskDao();
 
         try {
-            $headerArr = $taskDao->downloadTaskVersion($this->decrypt_task_id($taskId), 0);
+            $headerArr = $taskDao->downloadTaskVersion($this->decrypt_task_id($args['task_id']), 0);
             if (!empty($headerArr)) {
                 $headerArr = unserialize($headerArr);
                 foreach ($headerArr as $key => $val) {
