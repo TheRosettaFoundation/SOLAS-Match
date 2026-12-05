@@ -1067,7 +1067,7 @@ class UserRouteHandler
                 $result_json = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
+                error_log("un/pw register errno: $errno, responseCode: $responseCode");
                 $json = 0;
                 if ($responseCode == 200) $json = json_decode($result_json, true);
                 if ($errno || $responseCode != 200) UserRouteHandler::flashNow('error', 'Connection to Tarjimly failed, please try again.');
@@ -1167,7 +1167,7 @@ error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
                 $result_json = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("un/pw verification errno: $errno, responseCode: $responseCode");//(**)
+                error_log("un/pw verification errno: $errno, responseCode: $responseCode");
                 $json = 0;
                 if ($responseCode == 200) $json = json_decode($result_json, true);
                 if (!$errno && $responseCode == 200) {
@@ -1199,18 +1199,16 @@ error_log("un/pw verification errno: $errno, responseCode: $responseCode");//(**
                         }
                     }
                     $ch = curl_init(Common\Lib\Settings::get('tarjimly.url') . '/api/v3/admins/users/bulk-create');
-error_log('un/pw verification bulk-create POST JSON: ' . json_encode($data));//(**)
                     curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
                     curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
                     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                     $result_json = curl_exec($ch);
                     $errno = curl_errno($ch);
                     $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("un/pw verification bulk-create errno: $errno, responseCode: $responseCode");//(**)
+                    error_log("un/pw verification bulk-create errno: $errno, responseCode: $responseCode");
                     $json = 0;
                     if ($responseCode == 200) $json = json_decode($result_json, true);
                     if (!$errno && !empty($json)) {
-error_log("result_json: $result_json");//(**)
                         if ($userDao->finishRegistration($uuid)) {
                             error_log("email verification, Login: $email");
                             return $this->set_session_redirect($response, 0, $user);
@@ -1439,7 +1437,7 @@ error_log("result_json: $result_json");//(**)
                 $result_json = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE); // 401 would be fail
-error_log("un/pw login errno: $errno, responseCode: $responseCode, $result_json");//(**)
+                error_log("un/pw login errno: $errno, responseCode: $responseCode");
                 if (!$errno && $responseCode == 200) $json = json_decode($result_json, true);
                 if ($errno) UserRouteHandler::flashNow('error', 'Connection to Tarjimly failed, please try again.');
                 elseif ($responseCode != 200) {
@@ -1448,7 +1446,7 @@ error_log("un/pw login errno: $errno, responseCode: $responseCode, $result_json"
                 } elseif (empty($json['user']['emailVerified'])) {
                     UserRouteHandler::flashNow('error', 'TWB and Tarjimly recently merged. You already have an unverified account on Tarjimly. Please try to login <a href="https://app.tarjimly.org/login">here</a> and you will be guided to verify your email. Then come back to TWB to log in.');
                 } else {
-error_log('un/pw login JSON:' . print_r($json, 1));//(**)
+                    error_log('un/pw login got json');
                     $user = $this->create_user_or_login($json['user'], $email, 0); // un/pw Login
                 }
                 if ($user) {
@@ -1540,8 +1538,7 @@ error_log('un/pw login JSON:' . print_r($json, 1));//(**)
                 $result_json_full = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("Get full user errno: $errno, responseCode: $responseCode");//(**)
-error_log("result_json_full: $result_json_full");//(**)
+                error_log("Get full user errno: $errno, responseCode: $responseCode");
                 $json_full = 0;
                 if ($responseCode == 200) $json_full = json_decode($result_json_full, true);
                 if ($errno || $responseCode != 200 || empty($json_full['organizations'])) {
@@ -1550,7 +1547,7 @@ error_log("result_json_full: $result_json_full");//(**)
                 } else {
                   foreach ($json_full['organizations'] as $organization) {
                     $t_org_id = $organization['id'];
-error_log("t_org_id: $t_org_id");//(**)
+                    error_log("t_org_id: $t_org_id");
                     $result = LibAPI\PDOWrapper::call('get_twb_org_id', LibAPI\PDOWrapper::cleanse($t_org_id));
                     if (!empty($result)) {
                         $org_id = $result[0]['org_id'];
@@ -1576,8 +1573,6 @@ error_log("t_org_id: $t_org_id");//(**)
                         curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
                         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                         $dummy = curl_exec($ch);
-error_log("dummy: $dummy");//(**)
-
                         LibAPI\PDOWrapper::call('set_organisation_map', LibAPI\PDOWrapper::cleanse($org_id) . ',' . LibAPI\PDOWrapper::cleanse($t_org_id));
                     }
                     if ($org_id && $update_twb_roles) {
@@ -1592,14 +1587,11 @@ error_log("dummy: $dummy");//(**)
                 }
             }
             $ch = curl_init(Common\Lib\Settings::get('tarjimly.url') . "/api/v3/admins/users/$uid");
-error_log('login PUT JSON:' . print_r($data, 1));//(**)
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PUT');
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             $dummy = curl_exec($ch);
-error_log("dummy: $dummy");//(**)
-
             $userDao->update_terms_accepted($user_id, 1); // Will be redirected to googleregister
         } else {
             $user = $result[0];
@@ -2905,14 +2897,12 @@ error_log("dummy: $dummy");//(**)
                         "Linguist: $full_name - " . $user->getEmail() . " - https://twbplatform.org/$user_id/profile/"
                 ]];
                 $payload = json_encode($data);
-error_log("payload: $payload");//(**)
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
                 curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
                 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('asana.api_key6')]);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 $result = curl_exec($ch);
                 curl_close($ch);
-error_log("result: $result");//(**)
                 UserRouteHandler::flashNow('success', 'Posted to Asana');
             }
 
@@ -3730,7 +3720,6 @@ EOF;
 
     public function docusign_redirect_uri()
     {
-        error_log('docusign_redirect_uri:' . print_r($_GET, 1));
         die;
     }
 
@@ -3740,7 +3729,6 @@ EOF;
 
         $body = (string)$request->getBody();
         $docusign_hook = json_decode($body, 1);
-        error_log('docusign_hook:' . print_r($docusign_hook, 1));
         if (!empty($docusign_hook['data']['envelopeId']) && !empty($docusign_hook['event']) && ($docusign_hook['event'] == 'envelope-completed' || (!empty($docusign_hook['data']['recipientId']) && $docusign_hook['data']['recipientId'] == 1)))
             $userDao->update_sent_contract($docusign_hook['event'], $docusign_hook['data']['envelopeId']);
         die;
@@ -4278,7 +4266,7 @@ foreach ($rows as $index => $row) {
 
         if ($request->getMethod() === 'POST' && $_SERVER['HTTP_TWBKEY'] == Common\Lib\Settings::get('tarjimly.twb_key')) {
             $body = (string)$request->getBody();
-error_log("t_create_org: $body");//(**)
+            error_log("t_create_org: $body");
             $post = json_decode($body, true);
             if (!empty($post['name'])) $post['name'] = mb_substr(str_replace(['<', '>', '"', '&'], ' ', $post['name']), 0, 128);
             $result = LibAPI\PDOWrapper::call('getOrg', 'null,' . LibAPI\PDOWrapper::cleanseWrapStr($post['name']) . ',null,null,null,null,null,null,null');
@@ -4352,7 +4340,6 @@ error_log("t_create_org: $body");//(**)
                 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 $dummy = curl_exec($ch);
-error_log("dummy: $dummy");//(**)
 
                 if ($post['twb_roles'] >= 4) $userDao->update_terms_accepted($user_id, 3);
                 else                         $userDao->update_terms_accepted($user_id, 2);
