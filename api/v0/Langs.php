@@ -42,7 +42,7 @@ class Langs
 
     public static function getLanguage(Request $request, Response $response, $args)
     {
-        $languageId = $args['languageId'];
+        $languageId = (int)$args['languageId'];
         $data = DAO\LanguageDao::getLanguage($languageId, null);
         if (is_array($data)) {
             $data = $data[0];

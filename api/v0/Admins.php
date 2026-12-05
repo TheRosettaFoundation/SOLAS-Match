@@ -18,11 +18,6 @@ class Admins
         global $app;
 
         $app->get(
-            '/api/v0/admins/getBannedUser/{userId}/',
-            '\SolasMatch\API\V0\Admins:getBannedUser')
-            ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
-
-        $app->get(
             '/api/v0/admins/isUserBanned/{userId}/',
             '\SolasMatch\API\V0\Admins:isUserBanned');
 
@@ -34,11 +29,6 @@ class Admins
         $app->get(
             '/api/v0/admins/isOrgBanned/{orgId}/',
             '\SolasMatch\API\V0\Admins:isOrgBanned')
-            ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
-
-        $app->get(
-            '/api/v0/admins/getBannedUsers/',
-            '\SolasMatch\API\V0\Admins:getBannedUsers')
             ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
 
         $app->get(
@@ -72,22 +62,15 @@ class Admins
             ->add('\SolasMatch\API\Lib\Middleware:authenticateSiteAdmin');
     }
 
-    public static function getBannedUser(Request $request, Response $response, $args)
-    {
-        $userId = $args['userId'];
-        $data = DAO\AdminDao::getBannedUser($userId);
-        return API\Dispatcher::sendResponse($response, $data[0], null);
-    }
-
     public static function isUserBanned(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response, DAO\AdminDao::isUserBanned($userId), null);
     }
 
     public static function getBannedOrg(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
 
         $data = DAO\AdminDao::getBannedOrg($orgId);
         return API\Dispatcher::sendResponse($response, $data[0], null);
@@ -95,27 +78,22 @@ class Admins
 
     public static function isOrgBanned(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         return API\Dispatcher::sendResponse($response, DAO\AdminDao::isOrgBanned($orgId), null);
     }
 
     public static function unBanUser(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         DAO\AdminDao::unBanUser($userId);
         return API\Dispatcher::sendResponse($response, null, null);
     }
 
     public static function unBanOrg(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         DAO\AdminDao::unBanOrg($orgId);
         return API\Dispatcher::sendResponse($response, null, null);
-    }
-
-    public static function getBannedUsers(Request $request, Response $response)
-    {
-        return API\Dispatcher::sendResponse($response, DAO\AdminDao::getBannedUser(), null);
     }
 
     public static function getBannedOrgs(Request $request, Response $response)
@@ -144,8 +122,8 @@ class Admins
 
     public static function revokeTaskFromUser(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
-        $userId = $args['userId'];
+        $taskId = (int)$args['taskId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::unClaimTask($taskId, $userId, true), null);
     }
 }

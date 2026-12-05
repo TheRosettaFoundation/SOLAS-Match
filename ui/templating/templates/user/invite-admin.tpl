@@ -45,6 +45,7 @@
                     <i class="icon-share icon-white"></i> Submit
                 </button>
             </div>
+            {if isset($sesskey)}<input type="hidden" name="sesskey" value="{$sesskey}" />{/if}
         </form>
     </div>
     <div class="span2">

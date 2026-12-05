@@ -57,20 +57,13 @@ class UserDao extends BaseDao
         return $ret;
     }
     
-    public function getUserByEmail($email, $headerHash = null)
+    public function getUserByEmail($email)
     {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/getByEmail/$email/email";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\User",
-            $request,
-            Common\Enums\HttpMethodEnum::GET,
-            null,
-            null,
-            null,
-            array("X-Custom-Authorization:$headerHash")
-        );
-        return $ret;
+        if (!empty($email)) {
+            $result = LibAPI\PDOWrapper::call('getUser', 'null,null,' . LibAPI\PDOWrapper::cleanseWrapStr($email) . ',null,null,null,null,null,null');
+            if (!empty($result)) return Common\Lib\ModelFactory::buildModel('User', $result[0]);
+        }
+        return null;
     }
 
     public function isUserVerified($userId)
@@ -341,26 +334,10 @@ class UserDao extends BaseDao
         return $ret;
     }
 
-    public function addUserBadge($userId, $badge)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/$userId/badges";
-        $ret = $this->client->call(null, $request, Common\Enums\HttpMethodEnum::POST, $badge);
-        return $ret;
-    }
-
     public function NotifyRegistered($userId)
     {
         $request = "{$this->siteApi}v0/users/NotifyRegistered/$userId";
         $this->client->call(null, $request, Common\Enums\HttpMethodEnum::PUT);
-    }
-
-    public function assignBadge($email, $badgeId)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/assignBadge/".urlencode($email)."/$badgeId";
-        $ret = $this->client->call(null, $request, Common\Enums\HttpMethodEnum::PUT);
-        return $ret;
     }
 
     public function removeTaskStreamNotification($userId)
@@ -1090,40 +1067,6 @@ error_log("claimTask_shell($userId, $taskId)");
         return '';
     }
 
-    public function createPersonalInfo($userId, $personalInfo)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/$userId/personalInfo";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\UserPersonalInformation",
-            $request,
-            Common\Enums\HttpMethodEnum::POST,
-            $personalInfo
-        );
-        return $ret;
-    }
-    
-    public function updatePersonalInfo($userId, $personalInfo)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/$userId/personalInfo";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\UserPersonalInformation",
-            $request,
-            Common\Enums\HttpMethodEnum::PUT,
-            $personalInfo
-        );
-        return $ret;
-    }
-    
-    public function getBannedComment($email)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/users/email/$email/getBannedComment";
-        $ret = $this->client->call(null, $request, Common\Enums\HttpMethodEnum::GET);
-        return $ret;
-    }
-    
     public function createUserQualifiedPair($user_id, $language_code_source, $country_code_source, $language_code_target, $country_code_target, $qualification_level)
     {
         LibAPI\PDOWrapper::call('createUserQualifiedPair',

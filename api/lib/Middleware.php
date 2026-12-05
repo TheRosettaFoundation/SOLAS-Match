@@ -25,23 +25,6 @@ class Middleware
         }
     }
 
-    public static function registerValidation(Request $request, RequestHandler $handler)
-    {
-        $routeContext = RouteContext::fromRequest($request);
-        $route = $routeContext->getRoute();
-        $email = $route->getArgument('email');
-        if (!empty($email) && isset($_SERVER['HTTP_X_CUSTOM_AUTHORIZATION'])) {
-            $headerHash = $_SERVER['HTTP_X_CUSTOM_AUTHORIZATION'];
-            $openidHash = md5($email.substr(Common\Lib\Settings::get("session.site_key"), 0, 20));
-            if ($headerHash != $openidHash) {
-                return self::return_error($request, 'The user does not have permission to access the current resource registerValidation');
-            }
-        } else {
-            if (is_null(DAO\UserDao::getLoggedInUser())) return self::return_error($request, 'The Authorization header does not match the current user or the user does not have permission to access the current resource registerValidation');
-        }
-        return $handler->handle($request);
-    }
-    
     // Does the user Id match the Id of the resources owner
     public static function authUserOwnsResource(Request $request, RequestHandler $handler)
     {
@@ -53,7 +36,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $userId = $route->getArgument('userId');
+        $userId = (int)$route->getArgument('userId');
         if ($userId != $user->getId()) {
             return self::return_error($request, 'The user does not have permission to access the current resource authUserOwnsResource');
         }
@@ -74,7 +57,7 @@ class Middleware
         }
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $projectId = $route->getArgument('projectId');
+        $projectId = (int)$route->getArgument('projectId');
         $project = DAO\ProjectDao::getProject($projectId);
 
         $projectImageUploadedAndApproved = $project->getImageApproved() && $project->getImageUploaded();
@@ -102,7 +85,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $orgId = $route->getArgument('orgId');
+        $orgId = (int)$route->getArgument('orgId');
         if ($orgId != null && (DAO\AdminDao::get_roles($userId, $orgId) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER))) return $handler->handle($request);
 
         return self::return_error($request, 'The user does not have permission to access the current resource authenticateOrgAdmin');
@@ -116,7 +99,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $projectId = $route->getArgument('projectId');
+        $projectId = (int)$route->getArgument('projectId');
         $project = DAO\ProjectDao::getProject($projectId);
         $orgId = $project->getOrganisationId();
         if ($orgId != null && (DAO\AdminDao::get_roles($userId, $orgId) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER))) return $handler->handle($request);
@@ -132,7 +115,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $taskId = $route->getArgument('taskId');
+        $taskId = (int)$route->getArgument('taskId');
         $task = DAO\TaskDao::getTask($taskId);
         $projectId = $task->getProjectId();
         $project = DAO\ProjectDao::getProject($projectId);
@@ -140,27 +123,6 @@ class Middleware
         if ($orgId != null && (DAO\AdminDao::get_roles($userId, $orgId) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER))) return $handler->handle($request);
 
         return self::return_error($request, 'The user does not have permission to access the current resource authenticateUserForOrgTask');
-    }
-
-    //Is the current user a member of the Organisation who created the Badge in question
-    public static function authenticateUserForOrgBadge(Request $request, RequestHandler $handler)
-    {
-        if (is_null(DAO\UserDao::getLoggedInUser())) return self::return_error($request, 'The Authorization header does not match the current user or the user does not have permission to access the current resource authenticateUserForOrgBadge');
-        $user = DAO\UserDao::getLoggedInUser();
-        $userId = $user->getId();
-
-        $routeContext = RouteContext::fromRequest($request);
-        $route = $routeContext->getRoute();
-        $badgeId = $route->getArgument('badgeId');
-        $badge = DAO\BadgeDao::getBadge($badgeId);
-        $orgId = $badge->getOwnerId();
-                    
-        // cases where the orgId is null signify a system badge
-        // badge ids 6, 7, 8... refer to the user controlled system badges
-        if ($orgId != null && (DAO\AdminDao::get_roles($userId, $orgId) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER))) return $handler->handle($request);
-        elseif ($orgId == null && in_array($badgeId, array(6, 7, 8, 10, 11, 12, 13))) return $handler->handle($request);
-
-        return self::return_error($request, 'The user does not have permission to access the current resource authenticateUserForOrgBadge');
     }
 
     //Does the user id (given to through the route) match the current user or is the current
@@ -173,9 +135,9 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $userId = $route->getArgument('userId');
+        $userId = (int)$route->getArgument('userId');
         //in this function userId refers to the id being tested which may not be the currently logged in user
-        $badgeId = $route->getArgument('badgeId');
+        $badgeId = (int)$route->getArgument('badgeId');
         $badge = DAO\BadgeDao::getBadge($badgeId);
         $orgId = $badge->getOwnerId();
                     

@@ -330,13 +330,6 @@ class TaskDao
         return $ret[0]['result'];
     }
 
-    public static function decrypt_to_verify_integrity($data)
-    {
-        $data = hex2bin($data);
-        $iv = substr($data, -16);
-        return openssl_decrypt(substr($data, 0, -18), 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), 0, $iv);
-    }
-
     public static function get_memsource_task($task_id)
     {
         $result = Lib\PDOWrapper::call('get_memsource_task', Lib\PDOWrapper::cleanse($task_id));
@@ -584,23 +577,7 @@ class TaskDao
     {
         return self::checkTaskFileVersion($taskId, $userId);
     }
-    
-    //! Get the User that claimed the specified Task
-    /*!
-      Get the User that claimed the specified Task.
-      @param int $taskId is the id of a Task
-      @return Returns a User object or null
-    */
-    public static function getUserClaimedTask($taskId)
-    {
-        $ret = null;
-        $args = Lib\PDOWrapper::cleanse($taskId);
-        if ($result = Lib\PDOWrapper::call('getUserClaimedTask', $args)) {
-            $ret = Common\Lib\ModelFactory::buildModel("User", $result[0]);
-        }
-        return $ret;
-    }
-    
+
     //! Get the latest version number for a specified Task
     /*!
       Used to get the version number for the last uploaded file for this Task. If a valid task id is passed then it

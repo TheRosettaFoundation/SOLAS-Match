@@ -48,16 +48,11 @@ class Orgs
             '/api/v0/orgs/',
             '\SolasMatch\API\V0\Orgs:getOrgs')
             ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
-
-        $app->post(
-            '/api/v0/orgs/',
-            '\SolasMatch\API\V0\Orgs:createOrg')
-            ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
     }
 
     public static function getOrgProjects(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         return API\Dispatcher::sendResponse($response,
             DAO\ProjectDao::getProjects(null, null, null, null, null, $orgId),
             null
@@ -84,14 +79,14 @@ class Orgs
 
     public static function getOrg(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         $org = DAO\OrganisationDao::getOrg($orgId);
         return API\Dispatcher::sendResponse($response, $org, null);
     }
 
     public static function updateOrg(Request $request, Response $response, $args)
     {
-        $orgId = $args['orgId'];
+        $orgId = (int)$args['orgId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Models\Organisation");
@@ -107,28 +102,6 @@ class Orgs
     public static function getOrgs(Request $request, Response $response)
     {
         return API\Dispatcher::sendResponse($response, DAO\OrganisationDao::getOrgs(), null);
-    }
-
-    public static function createOrg(Request $request, Response $response)
-    {
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Models\Organisation");
-        $data->setId("");
-        $org = null;
-        $name = $data->getName();
-        //Is org name already in use?
-        if (DAO\OrganisationDao::getOrg(null, $name) != null) {
-            return API\Dispatcher::sendResponse($response, null, Common\Enums\HttpStatusEnum::CONFLICT);
-        } else {
-            $org = DAO\OrganisationDao::insertAndUpdate($data);
-            $user = DAO\UserDao::getLoggedInUser();
-            if (!is_null($org) && $org->getId() > 0) {
-                DAO\AdminDao::add_org_TWB_contact($org->getId(), $user->getId());
-                Lib\Notify::sendOrgCreatedNotifications($org->getId());
-            }
-            return API\Dispatcher::sendResponse($response, $org, null);
-        }
     }
 }
 

@@ -61,29 +61,11 @@ class OrgRouteHandler
             ->setName('partner_deals');
 
         $app->map(['GET', 'POST'],
-            '/org/{org_id}/manage/{badge_id}[/]',
-            '\SolasMatch\UI\RouteHandlers\OrgRouteHandler:orgManageBadge')
-            ->add('\SolasMatch\UI\Lib\Middleware:authUserForOrg_incl_community_officer')
-            ->setName('org-manage-badge');
-
-        $app->map(['GET', 'POST'],
-            '/org/{org_id}/create/badge[/]',
-            '\SolasMatch\UI\RouteHandlers\OrgRouteHandler:orgCreateBadge')
-            ->add('\SolasMatch\UI\Lib\Middleware:authUserForOrg_incl_community_officer')
-            ->setName('org-create-badge');
-
-        $app->map(['GET', 'POST'],
             '/org/search[/]',
             '\SolasMatch\UI\RouteHandlers\OrgRouteHandler:orgSearch')
             ->add('\SolasMatch\UI\Lib\Middleware:authIsSiteAdmin_any')
             ->setName('org-search');
         
-        $app->map(['GET', 'POST'],
-            '/org/{org_id}/edit/{badge_id}[/]',
-            '\SolasMatch\UI\RouteHandlers\OrgRouteHandler:orgEditBadge')
-            ->add('\SolasMatch\UI\Lib\Middleware:authUserForOrg_incl_community_officer')
-            ->setName('org-edit-badge');
-
         $app->get(
             '/org/{org_id}/task/{task_id}/complete[/]',
             '\SolasMatch\UI\RouteHandlers\OrgRouteHandler:orgTaskComplete')
@@ -218,9 +200,21 @@ class OrgRouteHandler
                 $projectDao = new DAO\ProjectDao();
 
                 try {
-                    $new_org = $orgDao->createOrg($org, $user_id);
+                    $result = LibAPI\PDOWrapper::call('organisationInsertAndUpdate', 'null,' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getHomepage()) . ',' .
+                        LibAPI\PDOWrapper::cleanseWrapStr($org->getName()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getBiography()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getEmail()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getAddress()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getCity()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getCountry()) . ',' .
+                        LibAPI\PDOWrapper::cleanseNullOrWrapStr($org->getRegionalFocus()));
+                    if (!empty($result)) $new_org = Common\Lib\ModelFactory::buildModel('Organisation', $result[0]);
+                    else throw new Common\Exceptions\SolasMatchException('Name conflict', Common\Enums\HttpStatusEnum::CONFLICT);
                     if ($new_org) {
                         $org_id = $new_org->getId();
+                        LibAPI\PDOWrapper::call('add_org_TWB_contact', LibAPI\PDOWrapper::cleanse($org_id) . ',' . LibAPI\PDOWrapper::cleanse($user_id));
+                        LibAPI\PDOWrapper::call('insert_queue_request', "3,100,0,0,$org_id,0,0,0,''"); // OrgCreatedNotificationRequest
                         $org_name = $org->getName();
                         $org_biography = $org->getBiography();
                         error_log("createOrg(, $user_id): $org_id, $org_name");
@@ -390,7 +384,7 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function org_orgDashboard(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $current_user_id = Common\Lib\UserSession::getCurrentUserID();
         $userDao = new DAO\UserDao();
@@ -457,14 +451,14 @@ error_log("Tarjimly JSON: $result_json");//(**)
         require_once '/repo/SOLAS-Match/analytics/vendor/autoload.php';
         $metabase = new \Metabase\Embed('https://analytics.translatorswb.org/metabase', Common\Lib\Settings::get('metabase.key'), false, '100%', '800', true, 6*60*60);
 
-        $template_data = array_merge($template_data, ['iframe' => $metabase->dashboardIframe(291, ['org_id' => $args['org_id']])]);
+        $template_data = array_merge($template_data, ['iframe' => $metabase->dashboardIframe(291, ['org_id' => (int)$args['org_id']])]);
         return UserRouteHandler::render('org/metabase_ngo.tpl', $response);
     }
 
     public function orgPrivateProfile(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         if (empty($_SESSION['SESSION_CSRF_KEY'])) {
             $_SESSION['SESSION_CSRF_KEY'] = Common\Lib\UserSession::random_string(10);
@@ -619,7 +613,7 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgPublicProfile(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $adminDao = new DAO\AdminDao();
         $orgDao = new DAO\OrganisationDao();
@@ -717,114 +711,8 @@ error_log("Tarjimly JSON: $result_json");//(**)
         global $template_data;
         $statsDao = new DAO\StatisticsDao();
 
-        $template_data['deals'] = $statsDao->partner_deals($args['org_id']);
+        $template_data['deals'] = $statsDao->partner_deals((int)$args['org_id']);
         return UserRouteHandler::render('admin/partner_deals.tpl', $response);
-    }
-
-    public function orgManageBadge(Request $request, Response $response, $args)
-    {
-        global $app, $template_data;
-        $org_id = $args['org_id'];
-        $badge_id = $args['badge_id'];
-
-        $badgeDao = new DAO\BadgeDao();
-        $userDao = new DAO\UserDao();
-
-        $sesskey = Common\Lib\UserSession::getCSRFKey();
-
-        $badge = $badgeDao->getBadge($badge_id);
-        $extra_scripts = "<script type=\"text/javascript\" src=\"{$app->getRouteCollector()->getRouteParser()->urlFor("home")}";
-        $extra_scripts .= "resources/bootstrap/js/confirm-remove-badge.js\"></script>";
-        $template_data = array_merge($template_data, [
-                    'badge'         => $badge,
-                    "org_id"        => $org_id,
-                    "extra_scripts" =>$extra_scripts
-        ]);
-
-        if ($request->getMethod() === 'POST') {
-            $post = $request->getParsedBody();
-            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'orgManageBadge')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
-            
-            if (isset($post['email']) && $post['email'] != "") {
-                if (Lib\Validator::validateEmail($post['email'])) {
-                    $success = $userDao->assignBadge($post['email'], $badge->getId());
-                    if ($success) {
-                        UserRouteHandler::flashNow(
-                            "success",
-                            sprintf(
-                                Lib\Localisation::getTranslation('org_manage_badge_29'),
-                                $badge->getTitle(),
-                                $post['email']
-                            )
-                        );
-                    } else {
-                        UserRouteHandler::flashNow(
-                            "error",
-                            sprintf(Lib\Localisation::getTranslation('org_manage_badge_30'), $post['email'])
-                        );
-                    }
-                } else {
-                    UserRouteHandler::flashNow("error", Lib\Localisation::getTranslation('common_no_valid_email'));
-                }
-            } elseif (isset($post['user_id']) && $post['user_id'] != "") {
-                $user_id = $post['user_id'];
-                $user = $userDao->getUser($user_id);
-                $userDao->removeUserBadge($user_id, $badge_id);
-                $user_name = "";
-                if ($user->getDisplayName() != "") {
-                    $user_name = $user->getDisplayName();
-                } else {
-                    $user_name = $user->getEmail();
-                }
-                UserRouteHandler::flashNow(
-                    "success",
-                    sprintf(Lib\Localisation::getTranslation('org_manage_badge_32'), $user_name)
-                );
-            }
-        }
-    
-        $user_list = $badgeDao->getUserWithBadge($badge_id);
-
-        $template_data = array_merge($template_data, [
-            'sesskey' => $sesskey,
-            "user_list" => $user_list
-        ]);
-        
-        return UserRouteHandler::render("org/org.manage-badge.tpl", $response);
-    }
-
-    public function orgCreateBadge(Request $request, Response $response, $args)
-    {
-        global $app, $template_data;
-        $org_id = $args['org_id'];
-
-        $badgeDao = new DAO\BadgeDao();
-
-        $sesskey = Common\Lib\UserSession::getCSRFKey();
-
-        if ($request->getMethod() === 'POST' && sizeof($request->getParsedBody()) > 2) {
-            $post = $request->getParsedBody();
-            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'orgCreateBadge')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
-            
-            if ($post['title'] == "" || $post['description'] == "") {
-                UserRouteHandler::flashNow("error", Lib\Localisation::getTranslation('common_all_fields'));
-            } else {
-                $badge = new Common\Protobufs\Models\Badge();
-                $badge->setTitle($post['title']);
-                $badge->setDescription($post['description']);
-                $badge->setOwnerId($org_id);
-                $badgeDao->createBadge($badge);
-                
-                UserRouteHandler::flash("success", Lib\Localisation::getTranslation('org_create_badge_33'));
-                return $response->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor("org-public-profile", array("org_id" => $org_id)));
-            }
-        }
-        
-        $template_data = array_merge($template_data, [
-            'org_id'  => $org_id,
-            'sesskey' => $sesskey,
-        ]);
-        return UserRouteHandler::render("org/org.create-badge.tpl", $response);
     }
 
     public function orgSearch(Request $request, Response $response)
@@ -833,8 +721,11 @@ error_log("Tarjimly JSON: $result_json");//(**)
         $orgDao = new DAO\OrganisationDao();
         $foundOrgs = array();
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'orgSearch')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
 
             if (isset($post['search_name']) && $post['search_name'] != '') {
                 $foundOrgs = $orgDao->searchForOrgByName(urlencode($post['search_name']));
@@ -850,31 +741,18 @@ error_log("Tarjimly JSON: $result_json");//(**)
         }
 
         $template_data = array_merge($template_data, [
+            'sesskey' => $sesskey,
                     'foundOrgs'     => $foundOrgs
         ]);
 
         return UserRouteHandler::render("org/org-search.tpl", $response);
     }
     
-    public function orgEditBadge(Request $request, Response $response, $args)
-    {
-        global $app, $template_data;
-        $org_id = $args['org_id'];
-        $badge_id = $args['badge_id'];
-
-        $badgeDao = new DAO\BadgeDao();
-
-        $badge = $badgeDao->getBadge($badge_id);
-        $template_data = array_merge($template_data, ['badge' => $badge, 'org_id' => $org_id, 'sesskey' => Common\Lib\UserSession::getCSRFKey()]);
-        
-        return UserRouteHandler::render("org/org.edit-badge.tpl", $response);
-    }
-
     public function orgTaskComplete(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $orgId = $args['org_id'];
-        $taskId = $args['task_id'];
+        $orgId = (int)$args['org_id'];
+        $taskId = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $userDao = new DAO\UserDao();
@@ -906,8 +784,8 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgTaskReview(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $orgId = $args['org_id'];
-        $taskId = $args['task_id'];
+        $orgId = (int)$args['org_id'];
+        $taskId = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $userDao = new DAO\UserDao();
@@ -1030,8 +908,8 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function orgTaskReviews(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $orgId = $args['org_id'];
-        $taskId = $args['task_id'];
+        $orgId = (int)$args['org_id'];
+        $taskId = (int)$args['task_id'];
 
         $viewData = array();
         $taskDao = new DAO\TaskDao();
@@ -1129,7 +1007,7 @@ error_log("Tarjimly JSON: $result_json");//(**)
     public function org_members(Request $request, Response $response, $args)
     {
         $adminDao = new DAO\AdminDao();
-        $org_members = $adminDao->getOrgMembers($args['org_id']);
+        $org_members = $adminDao->getOrgMembers((int)$args['org_id']);
         $roles = $adminDao->get_roles(Common\Lib\UserSession::getCurrentUserID())&(SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER);
 
         $data = "\xEF\xBB\xBF" . '"user_id","Given Name/Display Name","Family Name","email","Roles","Language Pairs"' . "\n";

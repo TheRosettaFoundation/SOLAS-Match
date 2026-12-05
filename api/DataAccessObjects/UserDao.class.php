@@ -18,14 +18,18 @@ class UserDao
         $parts = explode(' ', $_SERVER['HTTP_AUTHORIZATION']);
         if (empty($parts[1])) return null;
         $token = $parts[1];
-        $key = hex2bin($token);
-        $iv = substr($key, -16);
-        $encrypted = substr($key, 0, -18);
-        $user_id_time = openssl_decrypt($encrypted, 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), 0, $iv);
+        $c = hex2bin($token);
+        $iv = substr($c, 0, 16);
+        $hmac = substr($c, 16, 32);
+        $ciphertext_raw = substr($c, 48);
+        $user_id_time = openssl_decrypt($ciphertext_raw, 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), OPENSSL_RAW_DATA, $iv);
+        $user_id_time = substr($user_id_time, 16);
         $user_id_time = explode(';', $user_id_time);
         if (empty($user_id_time[1])) return null;
         $user_id = $user_id_time[0];
+        $calcmac = hash_hmac('sha256', $ciphertext_raw, base64_decode(Common\Lib\Settings::get('badge.key')), true);
         if (time() > $user_id_time[1] + 24*60*60) return null;
+        if (!hash_equals($hmac, $calcmac)) return null;
         return self::getUser($user_id);
     }
     
@@ -97,15 +101,6 @@ class UserDao
     public static function logout()
     {
         UserSession::destroySession();
-    }
-
-    public static function getCurrentUser()
-    {
-        $ret = null;
-        if ($user_id = UserSession::getCurrentUserId()) {
-                $ret = self::getUser($user_id);
-        }
-        return $ret;
     }
 
     public static function isLoggedIn()
@@ -245,24 +240,6 @@ class UserDao
         return $ret;
     }
     
-    /*
-        Get all users with $badge assigned
-    */
-    public static function getUsersWithBadge($badge_ID)
-    {
-        $ret = null;
-        $args = Lib\PDOWrapper::cleanse($badge_ID);
-        $result = Lib\PDOWrapper::call("getUsersWithBadge", $args);
-        if ($result) {
-            $ret = array();
-            foreach ($result as $row) {
-                $ret[] = Common\Lib\ModelFactory::buildModel("User", $row);
-            }
-        }
-        
-        return $ret;
-    }
-
     /*
      * Checks if a user has a particular badge
     */
@@ -435,28 +412,6 @@ class UserDao
         return null;
     }
     
-    public static function savePersonalInfo($userInfo)
-    {
-        $ret = null;
-        $args = Lib\PDOWrapper::cleanseNull($userInfo->getId()).",".
-            Lib\PDOWrapper::cleanseNull($userInfo->getUserId()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getFirstName()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getLastName()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getMobileNumber()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getBusinessNumber()).",".
-            Lib\PDOWrapper::cleanseNull($userInfo->getLanguagePreference()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getJobTitle()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getAddress()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getCity()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($userInfo->getCountry()).','.
-            Lib\PDOWrapper::cleanseNull($userInfo->getReceiveCredit() ? 1 : 0);
-        $result = Lib\PDOWrapper::call("userPersonalInfoInsertAndUpdate", $args);
-        if ($result) {
-            $ret = Common\Lib\ModelFactory::buildModel("UserPersonalInformation", $result[0]);
-        }
-        return $ret;
-    }
-
     public static function deleteUser($user_id)
     {
         $user = self::getUser($user_id);

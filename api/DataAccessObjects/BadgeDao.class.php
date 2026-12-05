@@ -65,28 +65,6 @@ class BadgeDao
         return null;
     }
     
-    //! Used to insert or update a Badge
-    /*!
-      Takes a Badge object and inserts/updates it in the database. If the Badge object passed has a valid id then it
-      will update that badge on the Database. If no Badge id is supplied then a new Badge will be created.
-      @param Badge $badge is the Badge object that must be inserted or updated
-      @return Returns the updated/inserted Badge object. If it was inserted the returned object will have an id.
-    */
-    public static function insertAndUpdateBadge($badge)
-    {
-        if ($badge->getId() != null && $badge->getId() < 100) return null; // Don't allow edit of system badges
-        $args = Lib\PDOWrapper::cleanseNullOrWrapStr($badge->getId()).",".
-            Lib\PDOWrapper::cleanseNull($badge->getOwnerId()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($badge->getTitle()).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($badge->getDescription());
-        $result = Lib\PDOWrapper::call("badgeInsertAndUpdate", $args);
-        if ($result) {
-            return Common\Lib\ModelFactory::buildModel("Badge", $result[0]);
-        } else {
-            return null;
-        }
-    }
-
     //! Used to assign a Badge to a User
     /*!
       @note This function sends an email request to the backend for UserBadgeAwardedEmail
@@ -131,22 +109,6 @@ class BadgeDao
             Lib\PDOWrapper::cleanseNull($badgeId);
         $result = Lib\PDOWrapper::call("removeUserBadge", $args);
         return $result[0]["result"];
-    }
-    
-    //! Permanently delete a Badge
-    /*!
-      Permanently delete a Badge from the system.
-      @param int $badgeId is id the of the Badge being deleted
-      @return Returns 1 if successfully deleted, 0 otherwise
-    */
-    public static function deleteBadge($badgeId)
-    {
-        $args = Lib\PDOWrapper::cleanseNull($badgeId);
-        $result = Lib\PDOWrapper::call("deleteBadge", $args);
-        if ($result) {
-            return $result[0]["result"];
-        }
-        return 0;
     }
     
     //! Determine if a User has a Badge

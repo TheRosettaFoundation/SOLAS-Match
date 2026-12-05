@@ -19,6 +19,7 @@
 
 <form method='post' action="{urlFor name="email-verification" options="uuid.$uuid"}">
     <input type="submit" name="verify" class="btn btn-success" value="{Localisation::getTranslation('email_verification_finish_registration')}" />
+    {if isset($sesskey)}<input type="hidden" name="sesskey" value="{$sesskey}" />{/if}
 </form>
 
 {include file="footer.tpl"}

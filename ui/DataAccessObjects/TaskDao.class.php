@@ -87,11 +87,11 @@ class TaskDao extends BaseDao
         return $response;
     }
 
-    public function getUserClaimedTask($taskId)
+    public function getUserClaimedTask($task_id)
     {
-        $request = "{$this->siteApi}v0/tasks/$taskId/user";
-        $response = $this->client->call("\SolasMatch\Common\Protobufs\Models\User", $request);
-        return $response;
+        $result = LibAPI\PDOWrapper::call('getUserClaimedTask', LibAPI\PDOWrapper::cleanse($task_id));
+        if (empty($result)) return null;
+        return Common\Lib\ModelFactory::buildModel('User', $result[0]);
     }
 
     public function getTaskReviews($taskId)
@@ -226,16 +226,7 @@ error_log("createTaskDirectly: $args");
         $result = $projectDao->get_user($user_id);
         if (empty($result)) return;
         $email = $result[0]['email'];
-
-        $feedback = $this->encrypt_to_ensure_integrity("$task_id,$claimant_id,$user_id") . "::Unfortunately the task has been revoked from you.\nIf you have questions please email: $email";
-
-        $feedbackData = new Common\Protobufs\Emails\OrgFeedback();
-        $feedbackData->setTaskId($task_id);
-        $feedbackData->setUserId($user_id);
-        $feedbackData->setClaimantId($claimant_id);
-        $feedbackData->setFeedback($feedback);
-        $request = "{$this->siteApi}v0/tasks/$task_id/sendOrgFeedbackDeclined";
-        $this->client->call(null, $request, Common\Enums\HttpMethodEnum::PUT, $feedbackData);
+        LibAPI\PDOWrapper::call('insert_queue_request', "3,18,$user_id,0,0,0,$task_id,$claimant_id,'Unfortunately the task has been revoked from you.\nIf you have questions please email: $email'"); // OrgFeedback
     }
 
     // Since no session will be sent, encrypt and verify on other side

@@ -128,13 +128,17 @@ class Middleware
         $token = Common\Lib\UserSession::getAccessToken();
         if (empty($token)) return 1;
         if (!is_string($token)) return 1;
-        $key = hex2bin($token);
-        $iv = substr($key, -16);
-        $encrypted = substr($key, 0, -18);
-        $user_id_time = openssl_decrypt($encrypted, 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), 0, $iv);
+        $c = hex2bin($token);
+        $iv = substr($c, 0, 16);
+        $hmac = substr($c, 16, 32);
+        $ciphertext_raw = substr($c, 48);
+        $user_id_time = openssl_decrypt($ciphertext_raw, 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), OPENSSL_RAW_DATA, $iv);
+        $user_id_time = substr($user_id_time, 16);
         $user_id_time = explode(';', $user_id_time);
         if (empty($user_id_time[1])) return 1;
+        $calcmac = hash_hmac('sha256', $ciphertext_raw, base64_decode(Common\Lib\Settings::get('badge.key')), true);
         if (time() > $user_id_time[1] + 24*60*60) return 1;
+        if (!hash_equals($hmac, $calcmac)) return 1;
         return 0;
     }
 
@@ -305,7 +309,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $task_id = $route->getArgument('task_id');
+        $task_id = (int)$route->getArgument('task_id');
         if (empty($task_id)) return $handler->handle($request);
 
         $taskDao = new DAO\TaskDao();
@@ -315,13 +319,10 @@ class Middleware
         $project = $projectDao->getProject($task->getProjectId());
         if ($adminDao->get_roles($user_id, $project->getOrganisationId()) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN | NGO_PROJECT_OFFICER)) return $handler->handle($request);
 
-        if ($claimant = $taskDao->getUserClaimedTask($task_id)) {
-            if ($user_id != $claimant->getId()) {
-                \SolasMatch\UI\RouteHandlers\UserRouteHandler::flash('error', Localisation::getTranslation('common_error_already_claimed'));
-                return $app->getResponseFactory()->createResponse()->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor('home'));
-            }
-        }
-        return $handler->handle($request);
+        if (($claimant = $taskDao->getUserClaimedTask($task_id)) && $user_id == $claimant->getId()) return $handler->handle($request);
+
+        \SolasMatch\UI\RouteHandlers\UserRouteHandler::flash('error', Localisation::getTranslation('common_error_already_claimed'));
+        return $app->getResponseFactory()->createResponse()->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor('home'));
     }
 
     public function authUserForOrg(Request $request, RequestHandler $handler, $community = 0)
@@ -330,7 +331,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $org_id = $route->getArgument('org_id');
+        $org_id = (int)$route->getArgument('org_id');
         if (!empty($_SESSION['user_id']) && !empty($org_id)) {
             $adminDao = new DAO\AdminDao();
             if ($adminDao->get_roles($_SESSION['user_id'], $org_id) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | $community | NGO_ADMIN | NGO_PROJECT_OFFICER)) return $handler->handle($request);
@@ -350,7 +351,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $org_id = $route->getArgument('org_id');
+        $org_id = (int)$route->getArgument('org_id');
         if (!empty($_SESSION['user_id']) && !empty($org_id)) {
             $adminDao = new DAO\AdminDao();
             if ($adminDao->get_roles($_SESSION['user_id'], $org_id) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN)) return $handler->handle($request);
@@ -373,7 +374,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $task_id = $route->getArgument('task_id');
+        $task_id = (int)$route->getArgument('task_id');
         if (!empty($_SESSION['user_id']) && !empty($task_id)) {
             $task = $taskDao->getTask($task_id);
             $project = $projectDao->getProject($task->getProjectId());
@@ -397,7 +398,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $project_id = $route->getArgument('project_id');
+        $project_id = (int)$route->getArgument('project_id');
         if (!empty($_SESSION['user_id']) && !empty($project_id)) {
             $project = $projectDao->getProject($project_id);
             if ($adminDao->get_roles($_SESSION['user_id'], $project->getOrganisationId()) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | NGO_ADMIN | NGO_PROJECT_OFFICER)) return $handler->handle($request);
@@ -417,7 +418,7 @@ class Middleware
         
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $project_id = $route->getArgument('project_id');
+        $project_id = (int)$route->getArgument('project_id');
         
         if (!empty($project_id)) {
             $project = $projectDao->getProject($project_id);
@@ -437,7 +438,7 @@ class Middleware
 
         $routeContext = RouteContext::fromRequest($request);
         $route = $routeContext->getRoute();
-        $task_id = $route->getArgument('task_id');
+        $task_id = (int)$route->getArgument('task_id');
         if (!empty($_SESSION['user_id']) && !empty($task_id)) {
             $task = $taskDao->getTask($task_id);
             if ($taskDao->getUserClaimedTask($task_id)) return $handler->handle($request); // weird

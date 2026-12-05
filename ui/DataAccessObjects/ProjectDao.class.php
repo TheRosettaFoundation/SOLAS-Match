@@ -135,19 +135,6 @@ else error_log("call projectInsertAndUpdate($args): Fail");//(**)
         return $ret;
     }
 
-    public function updateProject($project)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/projects/{$project->getId()}";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\Project",
-            $request,
-            Common\Enums\HttpMethodEnum::PUT,
-            $project
-        );
-        return $ret;
-    }
-
     public function updateProjectDirectly($project)
     {
         $sourceLocale = $project->getSourceLocale();
@@ -164,7 +151,8 @@ else error_log("call projectInsertAndUpdate($args): Fail");//(**)
             LibAPI\PDOWrapper::cleanseNullOrWrapStr($sourceLocale->getLanguageCode()) . ',' .
             LibAPI\PDOWrapper::cleanseNull($project->getImageUploaded()) . ',' .
             LibAPI\PDOWrapper::cleanseNull($project->getImageApproved());
-        LibAPI\PDOWrapper::call('projectInsertAndUpdate', $args);
+        $result = LibAPI\PDOWrapper::call('projectInsertAndUpdate', $args);
+        return Common\Lib\ModelFactory::buildModel('Project', $result[0]);
     }
 
     public function update_project_directly($project)

@@ -27,10 +27,6 @@ class Tasks
             '\SolasMatch\API\V0\Tasks:sendOrgFeedback')
             ->add('\SolasMatch\API\Lib\Middleware:authenticateUserForOrgTask');
 
-        $app->put(
-            '/api/v0/tasks/{taskId}/sendOrgFeedbackDeclined/',
-            '\SolasMatch\API\V0\Tasks:sendOrgFeedbackDeclined');
-
         $app->get(
             '/api/v0/tasks/{taskId}/tags/',
             '\SolasMatch\API\V0\Tasks:getTasksTags');
@@ -48,11 +44,6 @@ class Tasks
         $app->get(
             '/api/v0/tasks/{taskId}/claimed/',
             '\SolasMatch\API\V0\Tasks:getTaskClaimed')
-            ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
-
-        $app->get(
-            '/api/v0/tasks/{taskId}/user/',
-            '\SolasMatch\API\V0\Tasks:getUserClaimedTask')
             ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
 
         $app->get(
@@ -83,7 +74,7 @@ class Tasks
     // Org Feedback, feedback sent from the organisation to the user who claimed the task
     public static function sendOrgFeedback(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $feedbackData = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Emails\OrgFeedback");
@@ -91,46 +82,22 @@ class Tasks
         return API\Dispatcher::sendResponse($response, null, null);
     }
 
-    // If DECLINED status comes from Memsource, notify claimant
-    public static function sendOrgFeedbackDeclined(Request $request, Response $response, $args)
-    {
-        $taskId = $args['taskId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $feedbackData = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Emails\OrgFeedback');
-        $task_id     = $feedbackData->getTaskId();
-        $claimant_id = $feedbackData->getClaimantId();
-        $user_id     = $feedbackData->getUserId();
-        $feedback    = $feedbackData->getFeedback();
-
-        $pos = strpos($feedback, '::');
-        $data = substr($feedback, 0, $pos);
-        $feedback = substr($feedback, $pos + 2);
-        $feedbackData->setFeedback($feedback);
-
-        $task_claimant_user = DAO\TaskDao::decrypt_to_verify_integrity($data);
-        if ($task_claimant_user === "$task_id,$claimant_id,$user_id") Lib\Notify::sendOrgFeedback($feedbackData);
-        else error_log("Security mismatch: $task_claimant_user !== $task_id,$claimant_id,$user_id");
-
-        return API\Dispatcher::sendResponse($response, null, null);
-    }
-
     public static function getTasksTags(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::getTags($taskId), null);
     }
 
     public static function getTaskVersion(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         $userId = API\Dispatcher::clenseArgs($request, 'userId', null);
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::getLatestFileVersion($taskId, $userId), null);
     }
 
     public static function getTaskInfo(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         $version = API\Dispatcher::clenseArgs($request, 'version', 0);
         $taskMetadata = Common\Lib\ModelFactory::buildModel(
             "TaskMetadata",
@@ -141,7 +108,7 @@ class Tasks
 
     public static function getTaskClaimed(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         $data = null;
         $userId = API\Dispatcher::clenseArgs($request, 'userId', null);
         if (is_numeric($userId)) {
@@ -152,43 +119,36 @@ class Tasks
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
-    public static function getUserClaimedTask(Request $request, Response $response, $args)
-    {
-        $taskId = $args['taskId'];
-        $data = DAO\TaskDao::getUserClaimedTask($taskId);
-        return API\Dispatcher::sendResponse($response, $data, null);
-    }
-
     public static function getClaimedTime(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         $data = DAO\TaskDao::getClaimedTime($taskId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function archiveTask(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
-        $userId = $args['userId'];
+        $taskId = (int)$args['taskId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::moveToArchiveByID($taskId, $userId), null);
     }
 
     public static function recordTaskView(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
-        $userId = $args['userId'];
+        $taskId = (int)$args['taskId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::recordTaskView($taskId, $userId), null);
     }   
     
     public static function getProofreadTask(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::getProofreadTask($taskId), null);
     }   
     
     public static function getTask(Request $request, Response $response, $args)
     {
-        $taskId = $args['taskId'];
+        $taskId = (int)$args['taskId'];
         return API\Dispatcher::sendResponse($response, DAO\TaskDao::getTask($taskId), null);
     }
 }

@@ -56,26 +56,6 @@ class OrganisationDao extends BaseDao
         return $ret;
     }
 
-    public function createOrg($org, $userId)
-    {
-        $ret = null;
-        $request = "{$this->siteApi}v0/orgs";
-        $ret = $this->client->call(
-            "\SolasMatch\Common\Protobufs\Models\Organisation",
-            $request,
-            Common\Enums\HttpMethodEnum::POST,
-            $org
-        );
-        switch($this->client->getResponseCode()) {
-            default:
-                return $ret;
-        
-            case Common\Enums\HttpStatusEnum::CONFLICT:
-                throw new Common\Exceptions\SolasMatchException($ret, $this->client->getResponseCode());
-                break;
-        }
-    }
-
     public function updateOrg($org)
     {
         $ret = null;

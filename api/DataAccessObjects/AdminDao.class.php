@@ -16,11 +16,6 @@ require_once __DIR__."/../../api/lib/PDOWrapper.class.php";
 
 class AdminDao
 {
-    public static function add_org_TWB_contact($org_id, $user_id)
-    {
-        Lib\PDOWrapper::call('add_org_TWB_contact', Lib\PDOWrapper::cleanse($org_id) . ',' . Lib\PDOWrapper::cleanse($user_id));
-    }
-
     //! Bans a User to stop them from logging in
     /*!
       Ban a User to stop them from logging in. Users can only be banned by site admins. Bans can last
@@ -60,42 +55,7 @@ class AdminDao
         
         Lib\PDOWrapper::call("removeBannedUser", $args);
     }
-    
-    //! Get information on a Banned User
-    /*!
-      Get the Banned Data for users that are banned from logging into the site. Can be used to select Ban data
-      on a number of different parameters. If any of the parameters are null then it will be ignored.
-      @param int $userId the ID of the banned User or null for all users
-      @param int $userIdAdmin is the ID of the User that did the banning or null for any
-      @param BanTypeEnum $bannedTypeId is the enum value representing the length of the requested ban
-      @param string $adminComment the comment provided by the Site Admin when sending the ban
-      @param DateTime $bannedDate is the date and time of the requested ban
-      @return Returns a list of BannedUser objects or null if none found with the specified criteria
-    */
-    public static function getBannedUser(
-        $userId = null,
-        $userIdAdmin = null,
-        $bannedTypeId = null,
-        $adminComment = null,
-        $bannedDate = null
-    ) {
-        $ret = null;
-        $args = Lib\PDOWrapper::cleanseNull($userId).",".
-            Lib\PDOWrapper::cleanseNull($userIdAdmin).",".
-            Lib\PDOWrapper::cleanseNull($bannedTypeId).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($adminComment).",".
-            Lib\PDOWrapper::cleanseNullOrWrapStr($bannedDate);
-        $result = Lib\PDOWrapper::call("getBannedUser", $args);
-        if ($result) {
-            $ret = array();
-            foreach ($result as $bannedUser) {
-                $ret[] = Common\Lib\ModelFactory::buildModel("BannedUser", $bannedUser);
-            }
-        }
-        
-        return $ret;
-    }
-    
+
     //! Ban an organisation
     /*!
       Used to ban an organisation thereby preventing them from creating new projects.

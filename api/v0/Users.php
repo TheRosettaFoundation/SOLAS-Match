@@ -97,11 +97,6 @@ class Users
             '/api/v0/users/{userId}/verified/',
             '\SolasMatch\API\V0\Users:isUserVerified');
 
-        $app->post(
-            '/api/v0/users/{userId}/badges/',
-            '\SolasMatch\API\V0\Users:addUserbadges')
-            ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
-
         $app->get(
             '/api/v0/users/{userId}/tags/',
             '\SolasMatch\API\V0\Users:getUserTags')
@@ -157,16 +152,6 @@ class Users
             '\SolasMatch\API\V0\Users:getUserTrackedProjects')
             ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
 
-        $app->post(
-            '/api/v0/users/{userId}/personalInfo/',
-            '\SolasMatch\API\V0\Users:createUserPersonalInfo')
-            ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
-
-        $app->put(
-            '/api/v0/users/{userId}/personalInfo/',
-            '\SolasMatch\API\V0\Users:updateUserPersonalInfo')
-            ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
-
         $app->get(
             '/api/v0/users/{uuid}/registered/',
             '\SolasMatch\API\V0\Users:getRegisteredUser');
@@ -174,11 +159,6 @@ class Users
         $app->post(
             '/api/v0/users/{uuid}/finishRegistration/',
             '\SolasMatch\API\V0\Users:finishRegistration');
-
-        $app->get(
-            '/api/v0/users/email/{email}/getBannedComment/',
-            '\SolasMatch\API\V0\Users:getBannedComment')
-            ->add('\SolasMatch\API\Lib\Middleware:authenticateIsUserBanned');
 
         $app->get(
             '/api/v0/users/subscribedToTask/{userId}/{taskId}/',
@@ -196,11 +176,6 @@ class Users
             ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
 
         $app->put(
-            '/api/v0/users/assignBadge/{email}/{badgeId}/',
-            '\SolasMatch\API\V0\Users:assignBadge')
-            ->add('\SolasMatch\API\Lib\Middleware:authenticateUserForOrgBadge');
-
-        $app->put(
             '/api/v0/users/NotifyRegistered/{userId}/',
             '\SolasMatch\API\V0\Users:NotifyRegistered')
             ->add('\SolasMatch\API\Lib\Middleware:isloggedIn');
@@ -209,15 +184,6 @@ class Users
             '/api/v0/users/getClaimedTasksCount/{userId}/',
             '\SolasMatch\API\V0\Users:getUserClaimedTasksCount')
             ->add('\SolasMatch\API\Lib\Middleware:authUserOwnsResource');
-
-        $app->get(
-            '/api/v0/users/getByEmail/{email}/email/',
-            '\SolasMatch\API\V0\Users:getUserByEmail')
-            ->add('\SolasMatch\API\Lib\Middleware:registerValidation');
-
-        $app->get(
-            '/api/v0/users/getCurrentUser/',
-            '\SolasMatch\API\V0\Users:getCurrentUser');
 
         $app->put(
             '/api/v0/users/{userId}/',
@@ -241,43 +207,43 @@ class Users
 
     public static function addUserTrackedTasksById(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $taskId = $args['taskId'];
+        $userId = (int)$args['userId'];
+        $taskId = (int)$args['taskId'];
         $data = DAO\UserDao::trackTask($userId, $taskId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function deleteUserTrackedTasksById(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $taskId = $args['taskId'];
+        $userId = (int)$args['userId'];
+        $taskId = (int)$args['taskId'];
         $data = DAO\UserDao::ignoreTask($userId, $taskId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function deleteUserbadgesByID(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $badgeId = $args['badgeId'];
+        $userId = (int)$args['userId'];
+        $badgeId = (int)$args['badgeId'];
         return API\Dispatcher::sendResponse($response, DAO\BadgeDao::removeUserBadge($userId, $badgeId), null);
     }
 
     public static function NotifyRegistered(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response, DAO\BadgeDao::NotifyRegistered($userId), null);
     }
 
     public static function getUserTags(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $limit = API\Dispatcher::clenseArgs($request, 'limit', null);
         return API\Dispatcher::sendResponse($response, DAO\UserDao::getUserTags($userId, $limit), null);
     }
 
     public static function addUserTag(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\Tag');
@@ -290,7 +256,7 @@ class Users
 
     public static function getUserTaskStreamNotification(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = DAO\UserDao::getUserTaskStreamNotification($userId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
@@ -298,8 +264,8 @@ class Users
     public static function userUnClaimTask(Request $request, Response $response, $args)
     {
         if ($args['key'] != Common\Lib\Settings::get('tarjimly.twb_key')) return API\Dispatcher::sendResponse($response, null, null);
-        $userId = $args['userId'];
-        $taskId = $args['taskId'];
+        $userId = (int)$args['userId'];
+        $taskId = (int)$args['taskId'];
         $feedback = (string)$request->getBody();
         $feedback = trim($feedback);
         Lib\Notify::sendTaskRevokedNotifications($taskId, $userId);
@@ -312,8 +278,8 @@ class Users
 
     public static function addUserTagById(Request $request, Response $response, $args)
     {
-        $userId= $args['userId'];
-        $tagId = $args['tagId'];
+        $userId= (int)$args['userId'];
+        $tagId = (int)$args['tagId'];
         $data = DAO\UserDao::likeTag($userId, $tagId);
         if (is_array($data)) {
             $data = $data[0];
@@ -323,8 +289,8 @@ class Users
 
     public static function deleteUserTagById(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $tagId = $args['tagId'];
+        $userId = (int)$args['userId'];
+        $tagId = (int)$args['tagId'];
         $data = DAO\UserDao::removeTag($userId, $tagId);
         if (is_array($data)) {
             $data = $data[0];
@@ -334,53 +300,44 @@ class Users
 
     public static function userTrackProject(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $projectId = $args['projectId'];
+        $userId = (int)$args['userId'];
+        $projectId = (int)$args['projectId'];
         $data = DAO\UserDao::trackProject($projectId, $userId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function userUnTrackProject(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $projectId = $args['projectId'];
+        $userId = (int)$args['userId'];
+        $projectId = (int)$args['projectId'];
         $data = DAO\UserDao::unTrackProject($projectId, $userId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function userRequestReference(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         DAO\UserDao::requestReference($userId);
         return API\Dispatcher::sendResponse($response, null, null);
     }
 
     public static function isUserVerified(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $ret = DAO\UserDao::isUserVerified($userId);
         return API\Dispatcher::sendResponse($response, $ret, null);
     }
 
-    public static function addUserbadges(Request $request, Response $response, $args)
-    {
-        $userId = $args['userId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\Badge');
-        return API\Dispatcher::sendResponse($response, DAO\BadgeDao::assignBadge($userId, $data->getId()), null);
-    }
-
     public static function removeUserTaskStreamNotification(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $ret = DAO\UserDao::removeTaskStreamNotification($userId);
         return API\Dispatcher::sendResponse($response, $ret, null);
     }
 
     public static function updateTaskStreamNotification(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\UserTaskStreamNotification');
@@ -390,7 +347,7 @@ class Users
 
     public static function getUserTasks(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
 
         $limit = API\Dispatcher::clenseArgs($request, 'limit', 10);
         $offset = API\Dispatcher::clenseArgs($request, 'offset', 0);
@@ -409,12 +366,12 @@ class Users
 
     public static function getFilteredUserClaimedTasks(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $orderBy = $args['orderBy'];
-        $limit = $args['limit'];
-        $offset = $args['offset'];
-        $taskType = $args['taskType'];
-        $taskStatus = $args['taskStatus'];
+        $userId = (int)$args['userId'];
+        $orderBy = (int)$args['orderBy'];
+        $limit = (int)$args['limit'];
+        $offset = (int)$args['offset'];
+        $taskType = (int)$args['taskType'];
+        $taskStatus = (int)$args['taskStatus'];
         return API\Dispatcher::sendResponse($response,
             DAO\TaskDao::getFilteredUserClaimedTasks(
                 $userId,
@@ -430,9 +387,9 @@ class Users
 
     public static function getFilteredUserClaimedTasksCount(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $taskType = $args['taskType'];
-        $taskStatus = $args['taskStatus'];
+        $userId = (int)$args['userId'];
+        $taskType = (int)$args['taskType'];
+        $taskStatus = (int)$args['taskStatus'];
         return API\Dispatcher::sendResponse($response,
             DAO\TaskDao::getFilteredUserClaimedTasksCount(
                 $userId,
@@ -445,9 +402,9 @@ class Users
     
     public static function getUserRecentTasks(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $limit = $args['limit'];
-        $offset = $args['offset'];
+        $userId = (int)$args['userId'];
+        $limit = (int)$args['limit'];
+        $offset = (int)$args['offset'];
         return API\Dispatcher::sendResponse($response,
         DAO\TaskDao::getUserRecentTasks(
         $userId,
@@ -460,7 +417,7 @@ class Users
 
     public static function getUserRecentTasksCount(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         return API\Dispatcher::sendResponse($response,
         DAO\TaskDao::getUserRecentTasksCount(
         $userId
@@ -471,30 +428,30 @@ class Users
 
     public static function getUserArchivedTasks(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $limit = $args['limit'];
-        $offset = $args['offset'];
+        $userId = (int)$args['userId'];
+        $limit = (int)$args['limit'];
+        $offset = (int)$args['offset'];
         $data = DAO\TaskDao::getUserArchivedTasks($userId, $limit, $offset);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
     
     public static function getUserArchivedTasksCount(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = DAO\TaskDao::getUserArchivedTasksCount($userId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function getUserTrackedTasks(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = DAO\UserDao::getTrackedTasks($userId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
     public static function addUserTrackedTasks(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\Task');
@@ -504,27 +461,8 @@ class Users
 
     public static function getUserTrackedProjects(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = DAO\UserDao::getTrackedProjects($userId);
-        return API\Dispatcher::sendResponse($response, $data, null);
-    }
-
-    public static function createUserPersonalInfo(Request $request, Response $response, $args)
-    {
-        $userId = $args['userId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, "\SolasMatch\Common\Protobufs\Models\UserPersonalInformation");
-        return API\Dispatcher::sendResponse($response, DAO\UserDao::savePersonalInfo($data), null);
-    }
-
-    public static function updateUserPersonalInfo(Request $request, Response $response, $args)
-    {
-        $userId = $args['userId'];
-        $data = (string)$request->getBody();
-        $client = new Common\Lib\APIHelper('.json');
-        $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\UserPersonalInformation');
-        $data = DAO\UserDao::savePersonalInfo($data);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
@@ -550,15 +488,15 @@ class Users
 
     public static function userSubscribedToTask(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $taskId = $args['taskId'];
+        $userId = (int)$args['userId'];
+        $taskId = (int)$args['taskId'];
         return API\Dispatcher::sendResponse($response, DAO\UserDao::isSubscribedToTask($userId, $taskId), null);
     }
 
     public static function userSubscribedToProject(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
-        $projectId = $args['projectId'];
+        $userId = (int)$args['userId'];
+        $projectId = (int)$args['projectId'];
         return API\Dispatcher::sendResponse($response, DAO\UserDao::isSubscribedToProject($userId, $projectId), null);
     }
 
@@ -569,39 +507,16 @@ class Users
         return API\Dispatcher::sendResponse($response, DAO\UserDao::isBlacklistedForTask($userId, $taskId), null);
     }
     
-    public static function assignBadge(Request $request, Response $response, $args)
-    {
-        $email = $args['email'];
-        $badgeId = $args['badgeId'];
-        $ret = false;
-        $user = DAO\UserDao::getUser(null, $email);
-        $ret = DAO\BadgeDao::assignBadge($user->getId(), $badgeId);
-        return API\Dispatcher::sendResponse($response, $ret, null);
-    }
-
     public static function getUserClaimedTasksCount(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = DAO\TaskDao::getUserTasksCount($userId);
         return API\Dispatcher::sendResponse($response, $data, null);
     }
 
-    public static function getUserByEmail(Request $request, Response $response, $args)
-    {
-        $email = $args['email'];
-        $data = DAO\UserDao::getUser(null, $email);
-        return API\Dispatcher::sendResponse($response, $data, null);
-    }
-
-    public static function getCurrentUser(Request $request, Response $response)
-    {
-        $user = DAO\UserDao::getLoggedInUser();
-        return API\Dispatcher::sendResponse($response, $user, null);
-    }
-
     public static function getUser(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = DAO\UserDao::getUser($userId);
         if (!is_null($data)) {
             $data->setPassword("");
@@ -612,7 +527,7 @@ class Users
 
     public static function updateUser(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         $data = (string)$request->getBody();
         $client = new Common\Lib\APIHelper('.json');
         $data = $client->deserialize($data, '\SolasMatch\Common\Protobufs\Models\User');
@@ -623,7 +538,7 @@ class Users
 
     public static function deleteUser(Request $request, Response $response, $args)
     {
-        $userId = $args['userId'];
+        $userId = (int)$args['userId'];
         error_log("deleteUser($userId)");
         DAO\UserDao::deleteUser($userId);
         return API\Dispatcher::sendResponse($response, null, null);
@@ -633,20 +548,6 @@ class Users
     {
         if ($args['key'] != Common\Lib\Settings::get('tarjimly.twb_key')) return API\Dispatcher::sendResponse($response, null, null);
         return self::deleteUser($request, $response, $args);
-    }
-
-    public static function getBannedComment(Request $request, Response $response, $args)
-    {
-        $email = $args['email'];
-        $client = new Common\Lib\APIHelper('.json');
-        
-        $user = DAO\UserDao::getUser(null, $email);
-        $userId = $user->getId();
-        $bannedUser = AdminDao::getBannedUser($userId);
-        $bannedUser = $bannedUser[0];
-        $comment = $bannedUser->getComment();
-        
-        return API\Dispatcher::sendResponse($response, $comment, null);
     }
 }
 

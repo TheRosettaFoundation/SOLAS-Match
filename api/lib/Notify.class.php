@@ -40,20 +40,6 @@ class Notify
             '');
     }
 
-    public static function sendOrgCreatedNotifications($org_id)
-    {
-        DAO\UserDao::insert_queue_request(
-            PROJECTQUEUE,
-            OrgCreatedNotificationRequest,
-            0,
-            0,
-            $org_id,
-            0,
-            0,
-            0,
-            '');
-    }
-
     public static function sendProjectImageUploaded($project_id)
     {
         DAO\UserDao::insert_queue_request(

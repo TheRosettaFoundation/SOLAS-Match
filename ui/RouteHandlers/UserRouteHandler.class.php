@@ -354,7 +354,7 @@ class UserRouteHandler
         global $app, $template_data;
 
         $user_id = Common\Lib\UserSession::getCurrentUserID();
-        $org_id = $args ? $args['org_id'] : 0;
+        $org_id = $args ? (int)$args['org_id'] : 0;
 
         $template_data = array_merge($template_data, ['current_page' => 'home']);
         if (empty($user_id)) return UserRouteHandler::render('index-home.tpl', $response);
@@ -540,7 +540,7 @@ class UserRouteHandler
         global $app, $template_data;
 
         $user_id = Common\Lib\UserSession::getCurrentUserID();
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
 
         $template_data = array_merge($template_data, ['current_page' => 'ngo_projects']);
 
@@ -856,10 +856,10 @@ class UserRouteHandler
 
     public function task_stream_AJAX(Request $request, Response $response, $args)
     {
-        $currentScrollPage          = !empty($args['page_no']) ? $args['page_no'] : 1;
-        $selectedTaskType           = !empty($args['tt'])      ? $args['tt'] : NULL;
-        $selectedSourceLanguageCode = !empty($args['sl'])      ? $args['sl'] : NULL;
-        $selectedTargetLanguageCode = !empty($args['tl'])      ? $args['tl'] : NULL;
+        $currentScrollPage          = !empty($args['page_no']) ? (int)$args['page_no'] : 1;
+        $selectedTaskType           = !empty($args['tt'])      ? (int)$args['tt'] : NULL;
+        $selectedSourceLanguageCode = !empty($args['sl'])      ? (int)$args['sl'] : NULL;
+        $selectedTargetLanguageCode = !empty($args['tl'])      ? (int)$args['tl'] : NULL;
 
         $user_id = Common\Lib\UserSession::getCurrentUserID();
         $userDao = new DAO\UserDao();
@@ -1009,8 +1009,11 @@ class UserRouteHandler
         </script>';
         $template_data = array_merge($template_data, array('extra_scripts' => $extra_scripts));
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST' && sizeof($request->getParsedBody()) > 2 && !$error) {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'register')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             $ip = $_SERVER['REMOTE_ADDR'];
             // post request to Google recaptcha server
             $data = array('secret' => $google_secret_key, 'response' => $post['g-recaptcha-response']);
@@ -1035,13 +1038,12 @@ class UserRouteHandler
                 error_log("Spam response from Google empty ip: $ip");
             }
 
-            $temp = md5($post['email'] . substr(Common\Lib\Settings::get("session.site_key"), 0, 20));
             Common\Lib\UserSession::clearCurrentUserID();
             if (!Lib\Validator::validateEmail($post['email']) || ($email && $post['email'] != $email)) {
                 $error = Lib\Localisation::getTranslation('register_1');
             } elseif (!Lib\TemplateHelper::isValidPassword($post['password'])) {
                 $error = Lib\Localisation::getTranslation('register_2');
-            } elseif ($user = $userDao->getUserByEmail($post['email'], $temp)) {
+            } elseif ($user = $userDao->getUserByEmail($post['email'])) {
                 if ($userDao->isUserVerified($user->getId())) {
                     $error = sprintf(Lib\Localisation::getTranslation('register_3'), $app->getRouteCollector()->getRouteParser()->urlFor('login'));
                 } else {
@@ -1065,7 +1067,7 @@ class UserRouteHandler
                 $result_json = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
+                error_log("un/pw register errno: $errno, responseCode: $responseCode");
                 $json = 0;
                 if ($responseCode == 200) $json = json_decode($result_json, true);
                 if ($errno || $responseCode != 200) UserRouteHandler::flashNow('error', 'Connection to Tarjimly failed, please try again.');
@@ -1097,6 +1099,7 @@ error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
         $template_data = array_merge($template_data, [
             'siteLocation' => Common\Lib\Settings::get('site.location'),
             'tarjimly' => Common\Lib\Settings::get('tarjimly.url'),
+            'sesskey' => $sesskey,
         ]);
         return UserRouteHandler::render('user/register.tpl', $response);
     }
@@ -1104,7 +1107,7 @@ error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
     public function changeEmail(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -1152,8 +1155,11 @@ error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
         $user = $result[0];
         $email = $user['email'];
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'emailVerification')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             if (isset($post['verify'])) {
                 $ch = curl_init(Common\Lib\Settings::get('tarjimly.url') . '/api/v3/admins/users?email=' . urlencode($email));
                 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
@@ -1161,7 +1167,7 @@ error_log("un/pw register errno: $errno, responseCode: $responseCode");//(**)
                 $result_json = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("un/pw verification errno: $errno, responseCode: $responseCode");//(**)
+                error_log("un/pw verification errno: $errno, responseCode: $responseCode");
                 $json = 0;
                 if ($responseCode == 200) $json = json_decode($result_json, true);
                 if (!$errno && $responseCode == 200) {
@@ -1193,18 +1199,16 @@ error_log("un/pw verification errno: $errno, responseCode: $responseCode");//(**
                         }
                     }
                     $ch = curl_init(Common\Lib\Settings::get('tarjimly.url') . '/api/v3/admins/users/bulk-create');
-error_log('un/pw verification bulk-create POST JSON: ' . json_encode($data));//(**)
                     curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
                     curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
                     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                     $result_json = curl_exec($ch);
                     $errno = curl_errno($ch);
                     $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("un/pw verification bulk-create errno: $errno, responseCode: $responseCode");//(**)
+                    error_log("un/pw verification bulk-create errno: $errno, responseCode: $responseCode");
                     $json = 0;
                     if ($responseCode == 200) $json = json_decode($result_json, true);
                     if (!$errno && !empty($json)) {
-error_log("result_json: $result_json");//(**)
                         if ($userDao->finishRegistration($uuid)) {
                             error_log("email verification, Login: $email");
                             return $this->set_session_redirect($response, 0, $user);
@@ -1221,7 +1225,7 @@ error_log("result_json: $result_json");//(**)
             }
         }
 
-        $template_data = array_merge($template_data, ['uuid' => $uuid]);
+        $template_data = array_merge($template_data, ['uuid' => $uuid, 'sesskey' => $sesskey]);
 
         return UserRouteHandler::render('user/email.verification.tpl', $response);
     }
@@ -1236,9 +1240,10 @@ error_log("result_json: $result_json");//(**)
         $user_id = $user['id'];
         Common\Lib\UserSession::setSession($user_id);
 
-        $iv = openssl_random_pseudo_bytes(openssl_cipher_iv_length('aes-256-cbc'));
-        $encrypted = openssl_encrypt("$user_id;" . time(), 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), 0, $iv);
-        Common\Lib\UserSession::setAccessToken(bin2hex("$encrypted::$iv"));
+        $iv = openssl_random_pseudo_bytes(16);
+        $ciphertext_raw = openssl_encrypt("$iv$user_id;" . time(), 'aes-256-cbc', base64_decode(Common\Lib\Settings::get('badge.key')), OPENSSL_RAW_DATA, $iv);
+        $hmac = hash_hmac('sha256', $ciphertext_raw, base64_decode(Common\Lib\Settings::get('badge.key')), true);
+        Common\Lib\UserSession::setAccessToken(bin2hex("$iv$hmac$ciphertext_raw"));
 
         $request_url = null;
         if ($login) {
@@ -1323,16 +1328,19 @@ error_log("result_json: $result_json");//(**)
         $adminDao = new DAO\AdminDao();
         $userDao = new DAO\UserDao();
         $orgDao = new DAO\OrganisationDao();      
-        $org_id = $args['org_id'];
+        $org_id = (int)$args['org_id'];
         $org = $orgDao->getOrganisation($org_id);
         $admin_id = Common\Lib\UserSession::getCurrentUserID();
         $roles = $adminDao->get_roles($admin_id, $org_id);
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'invite_admins')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             $email = $post['email'];
-            if ((($roles&(SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN)) || $post['role'] != NGO_ADMIN) && Lib\Validator::validateEmail($email)) {
-                $userExist = $userDao->getUserByEmail($email, null);
+            if (in_array($post['role'], [2, 3, 4, 8]) && ($roles&(SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER | NGO_ADMIN) || ($roles&NGO_PROJECT_OFFICER && ($post['role'] != NGO_ADMIN))) && Lib\Validator::validateEmail($email)) {
+                $userExist = $userDao->getUserByEmail($email);
                 if ($userExist) {
                     if ($userDao->isUserVerified($userExist->getId())) {
                         if ($adminDao->get_roles($userExist->getId(), $org_id)&(NGO_ADMIN | NGO_PROJECT_OFFICER | NGO_LINGUIST)) UserRouteHandler::flashNow('error', 'A user with this email is already in this organization.');
@@ -1357,6 +1365,7 @@ error_log("result_json: $result_json");//(**)
             'org_id' => $org_id,
             'roles' => $roles,
             'ngo_reg_link' => $userDao->get_ngo_reg_link("$org_id"),
+            'sesskey' => $sesskey,
             ]);
         return UserRouteHandler::render('user/invite-admin.tpl', $response);
     }
@@ -1369,11 +1378,14 @@ error_log("result_json: $result_json");//(**)
         $userDao = new DAO\UserDao();
         $admin_id = Common\Lib\UserSession::getCurrentUserID();
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'invite_site_admins')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
             $email = $post['email'];
-            if ($post['role'] !== SITE_ADMIN && Lib\Validator::validateEmail($email)) {
-                $userExist = $userDao->getUserByEmail($email, null);
+            if (($post['role'] == PROJECT_OFFICER || $post['role'] == COMMUNITY_OFFICER) && Lib\Validator::validateEmail($email)) {
+                $userExist = $userDao->getUserByEmail($email);
                 if ($userExist) {
                     if ($userDao->isUserVerified($userExist->getId())) {
                         $adminDao->adjust_org_admin($userExist->getId(), 0, 0, $post['role']);
@@ -1390,6 +1402,7 @@ error_log("result_json: $result_json");//(**)
 
         $template_data = array_merge($template_data, [
             'sent' => $adminDao->get_special_registration_records(0),
+            'sesskey' => $sesskey,
             ]);
         return UserRouteHandler::render('user/invite-site-admin.tpl', $response);
     }
@@ -1406,9 +1419,12 @@ error_log("result_json: $result_json");//(**)
     {
         global $app, $template_data;
 
+        $sesskey = Common\Lib\UserSession::getCSRFKey();
+
         $error = null;
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
+            if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'login')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
 
             if (isset($post['login']) && !empty($post['email'] && !empty($post['password']))) {
                 $user = 0;
@@ -1421,7 +1437,7 @@ error_log("result_json: $result_json");//(**)
                 $result_json = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE); // 401 would be fail
-error_log("un/pw login errno: $errno, responseCode: $responseCode, $result_json");//(**)
+                error_log("un/pw login errno: $errno, responseCode: $responseCode");
                 if (!$errno && $responseCode == 200) $json = json_decode($result_json, true);
                 if ($errno) UserRouteHandler::flashNow('error', 'Connection to Tarjimly failed, please try again.');
                 elseif ($responseCode != 200) {
@@ -1430,7 +1446,7 @@ error_log("un/pw login errno: $errno, responseCode: $responseCode, $result_json"
                 } elseif (empty($json['user']['emailVerified'])) {
                     UserRouteHandler::flashNow('error', 'TWB and Tarjimly recently merged. You already have an unverified account on Tarjimly. Please try to login <a href="https://app.tarjimly.org/login">here</a> and you will be guided to verify your email. Then come back to TWB to log in.');
                 } else {
-error_log('un/pw login JSON:' . print_r($json, 1));//(**)
+                    error_log('un/pw login got json');
                     $user = $this->create_user_or_login($json['user'], $email, 0); // un/pw Login
                 }
                 if ($user) {
@@ -1449,7 +1465,7 @@ error_log('un/pw login JSON:' . print_r($json, 1));//(**)
                 $result_json = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("Google login errno: $errno, responseCode: $responseCode");//(**)
+                error_log("Google login errno: $errno, responseCode: $responseCode");
                 $json = 0;
                 if ($responseCode == 200) $json = json_decode($result_json, true);
                 if ($errno || $responseCode != 200 || empty($json)) {
@@ -1457,7 +1473,6 @@ error_log("Google login errno: $errno, responseCode: $responseCode");//(**)
                     return $response->withStatus(302)->withHeader('Location', $app->getRouteCollector()->getRouteParser()->urlFor('home'));
                 } else {
                     $json = json_decode($result_json, true);
-error_log('Google login JSON:' . print_r($json, 1));//(**)
                     $email = $json['email'];
                     $user = $this->create_user_or_login($json, $email, 1); // Google Login
                     error_log("Google Sign-In, Login: $email");
@@ -1475,6 +1490,7 @@ error_log('Google login JSON:' . print_r($json, 1));//(**)
         $template_data = array_merge($template_data, [
             'siteLocation' => Common\Lib\Settings::get('site.location'),
             'tarjimly' => Common\Lib\Settings::get('tarjimly.url'),
+            'sesskey' => $sesskey,
         ]);
         return UserRouteHandler::render('user/login.tpl', $response);
     }
@@ -1522,8 +1538,7 @@ error_log('Google login JSON:' . print_r($json, 1));//(**)
                 $result_json_full = curl_exec($ch);
                 $errno = curl_errno($ch);
                 $responseCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-error_log("Get full user errno: $errno, responseCode: $responseCode");//(**)
-error_log("result_json_full: $result_json_full");//(**)
+                error_log("Get full user errno: $errno, responseCode: $responseCode");
                 $json_full = 0;
                 if ($responseCode == 200) $json_full = json_decode($result_json_full, true);
                 if ($errno || $responseCode != 200 || empty($json_full['organizations'])) {
@@ -1532,7 +1547,7 @@ error_log("result_json_full: $result_json_full");//(**)
                 } else {
                   foreach ($json_full['organizations'] as $organization) {
                     $t_org_id = $organization['id'];
-error_log("t_org_id: $t_org_id");//(**)
+                    error_log("t_org_id: $t_org_id");
                     $result = LibAPI\PDOWrapper::call('get_twb_org_id', LibAPI\PDOWrapper::cleanse($t_org_id));
                     if (!empty($result)) {
                         $org_id = $result[0]['org_id'];
@@ -1558,8 +1573,6 @@ error_log("t_org_id: $t_org_id");//(**)
                         curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
                         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                         $dummy = curl_exec($ch);
-error_log("dummy: $dummy");//(**)
-
                         LibAPI\PDOWrapper::call('set_organisation_map', LibAPI\PDOWrapper::cleanse($org_id) . ',' . LibAPI\PDOWrapper::cleanse($t_org_id));
                     }
                     if ($org_id && $update_twb_roles) {
@@ -1574,14 +1587,11 @@ error_log("dummy: $dummy");//(**)
                 }
             }
             $ch = curl_init(Common\Lib\Settings::get('tarjimly.url') . "/api/v3/admins/users/$uid");
-error_log('login PUT JSON:' . print_r($data, 1));//(**)
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
             curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'PUT');
             curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             $dummy = curl_exec($ch);
-error_log("dummy: $dummy");//(**)
-
             $userDao->update_terms_accepted($user_id, 1); // Will be redirected to googleregister
         } else {
             $user = $result[0];
@@ -1600,7 +1610,7 @@ error_log("dummy: $dummy");//(**)
     public function googleregister(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -1623,7 +1633,7 @@ error_log("dummy: $dummy");//(**)
 
             $user_personal_info->setFirstName($post['first_name']);
             $user_personal_info->setLastName($post['last_name']);
-            $userDao->updatePersonalInfo($user_id, $user_personal_info);
+            $userDao->saveUserPersonalInformation($user_personal_info);
             array_key_exists('newsletter_consent', $post) ? $userDao->insert_communications_consent($user_id, 1) : $userDao->insert_communications_consent($user_id, 0);
             if ($userDao->terms_accepted($user_id) < 2) $userDao->update_terms_accepted($user_id, 2);
 
@@ -1675,8 +1685,8 @@ error_log("dummy: $dummy");//(**)
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'set_paid_eligible_pair')) $result = 0;
         if ($result) {
-            if ($args['eligible'] > 0) $taskDao->create_user_paid_eligible_pair($args['user_id'], $args['sl'], $args['sc'], $args['tl'], $args['tc'], $args['eligible']);
-            else                       $taskDao->remove_user_paid_eligible_pair($args['user_id'], $args['sl'], $args['sc'], $args['tl'], $args['tc']);
+            if ($args['eligible'] > 0) $taskDao->create_user_paid_eligible_pair((int)$args['user_id'], (int)$args['sl'], (int)$args['sc'], (int)$args['tl'], (int)$args['tc'], (int)$args['eligible']);
+            else                       $taskDao->remove_user_paid_eligible_pair((int)$args['user_id'], (int)$args['sl'], (int)$args['sc'], (int)$args['tl'], (int)$args['tc']);
         }
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
@@ -1690,8 +1700,8 @@ error_log("dummy: $dummy");//(**)
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'set_user_type')) $result = 0;
         if ($result) {
-            if ($args['type']) $taskDao->set_user_type($args['user_id'], $args['type']);
-            else               $taskDao->remove_user_type($args['user_id']);
+            if ($args['type']) $taskDao->set_user_type((int)$args['user_id'], (int)$args['type']);
+            else               $taskDao->remove_user_type((int)$args['user_id']);
         }
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
@@ -1701,7 +1711,7 @@ error_log("dummy: $dummy");//(**)
     public static function userPrivateProfile(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -1897,7 +1907,7 @@ error_log("dummy: $dummy");//(**)
                     }
 
                     $userDao->updateUser($user);
-                    $userDao->updatePersonalInfo($user_id, $userPersonalInfo);
+                    $userDao->saveUserPersonalInformation($userPersonalInfo);
 
                     if (isset($post['interval'])) {
                         if ($post['interval'] == 0 || $post['interval'] == 10) {
@@ -2377,7 +2387,7 @@ error_log("dummy: $dummy");//(**)
     public static function user_rate_pairs(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
 
@@ -2575,7 +2585,7 @@ error_log("dummy: $dummy");//(**)
     public static function userCodeOfConduct(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -2620,7 +2630,7 @@ error_log("dummy: $dummy");//(**)
 
                 try {
                     $userDao->updateUser($user);
-                    $userDao->updatePersonalInfo($user_id, $userPersonalInfo);
+                    $userDao->saveUserPersonalInformation($userPersonalInfo);
 
                     if (!empty($post['communications_consent'])) $userDao->insert_communications_consent($user_id, 1);
                     else                                         $userDao->insert_communications_consent($user_id, 0);
@@ -2652,7 +2662,7 @@ error_log("dummy: $dummy");//(**)
     public static function userUploads(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
         $cert_id = $args['cert_id'];
 
         $userDao = new DAO\UserDao();
@@ -2708,7 +2718,7 @@ error_log("dummy: $dummy");//(**)
 
     public static function userDownload(Request $request, Response $response, $args)
     {
-        $id = $args['id'];
+        $id = (int)$args['id'];
 
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
@@ -2791,7 +2801,7 @@ error_log("dummy: $dummy");//(**)
     public static function userPublicProfile(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $user_id = $args['user_id'];
+        $user_id = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $orgDao = new DAO\OrganisationDao();
@@ -2828,27 +2838,40 @@ error_log("dummy: $dummy");//(**)
         $testing_center_projects = $projectDao->get_testing_center_projects($user_id, $testing_center_projects_by_code);
         $supported_ngos_paid = $userDao->supported_ngos_paid($user_id);
 
-        $show_create_memsource_user = ($roles & SITE_ADMIN) && !$userDao->get_memsource_user($user_id) && ($adminDao->get_roles($user_id) & (SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER));
+        $show_create_memsource_user = ($roles & SITE_ADMIN) && !$userDao->get_memsource_user($user_id) && ($adminDao->get_roles($user_id) & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER));
         if (!$show_create_memsource_user && ($roles & (SITE_ADMIN | PROJECT_OFFICER | VOLUNTEER_PO | COMMUNITY_OFFICER)) && !$userDao->get_memsource_user($user_id) && in_array($adminDao->get_roles($user_id), [LINGUIST, NGO_LINGUIST, LINGUIST | NGO_LINGUIST]))
             $show_create_memsource_user = 2;
+
+        $user_orgs = $userDao->find_all_orgs_for_user($user_id);
+        $linguist_orgs_for_admin = [];
+        if ($user_orgs) {
+            $logged_in_user_orgs = $userDao->find_all_orgs_for_user($loggedInUserId);
+            $admin_orgs = [];
+            foreach ($logged_in_user_orgs as $logged_in_user_org)
+               if ($logged_in_user_org['roles']&(NGO_ADMIN | NGO_PROJECT_OFFICER)) $admin_orgs[$logged_in_user_org['id']] = 1;
+            foreach ($user_orgs as $user_org)
+                if (!empty($admin_orgs[$user_org['id']])) $linguist_orgs_for_admin[] = $user_org['id'];
+        }
 
         if ($request->getMethod() === 'POST') {
             $post = $request->getParsedBody();
             if ($fail_CSRF = Common\Lib\UserSession::checkCSRFKey($post, 'userPublicProfile')) return $response->withStatus(302)->withHeader('Location', $fail_CSRF);
 
-            if (isset($post['revokeBadge']) && isset($post['badge_id']) && $post['badge_id'] != "") {
-                $badge_id = $post['badge_id'];
+            if (isset($post['revokeBadge']) && isset($post['badge_id']) && $post['badge_id'] != "" && ($private_access || $roles&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER))) {
+                $badge_id = (int)$post['badge_id'];
                 $userDao->removeUserBadge($user_id, $badge_id);
             }
 
             if (isset($post['revoke'])) {
-                $org_id = $post['org_id'];
+                $org_id = (int)$post['org_id'];
+              if ($private_access || $roles&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER) || in_array($org_id, $linguist_orgs_for_admin)) {
                 $adminDao->adjust_org_admin($user_id, $org_id, NGO_ADMIN | NGO_PROJECT_OFFICER | NGO_LINGUIST, 0);
                 $adminDao->adjust_org_admin($user_id, 0, 0, LINGUIST);
                 error_log("$user_id Leave Organisation $org_id (by $loggedInUserId)");
+              }
             }
 
-            if (isset($post['referenceRequest'])) {
+            if (isset($post['referenceRequest']) && $private_access) {
                 $userDao->requestReferenceEmail($user_id);
                 $template_data = array_merge($template_data, array("requestSuccess" => true));
             }
@@ -2874,18 +2897,16 @@ error_log("dummy: $dummy");//(**)
                         "Linguist: $full_name - " . $user->getEmail() . " - https://twbplatform.org/$user_id/profile/"
                 ]];
                 $payload = json_encode($data);
-error_log("payload: $payload");//(**)
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
                 curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
                 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('asana.api_key6')]);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 $result = curl_exec($ch);
                 curl_close($ch);
-error_log("result: $result");//(**)
                 UserRouteHandler::flashNow('success', 'Posted to Asana');
             }
 
-            if (isset($post['PrintRequest']) || isset($post['PrintRequestLetter'])) {
+            if ((isset($post['PrintRequest']) || isset($post['PrintRequestLetter'])) && $roles&(SITE_ADMIN | COMMUNITY_OFFICER)) {
                 $request_type = 0;
                 if (isset($post['PrintRequestLetter'])) $request_type = 1;
                 $userDao->insert_print_request($user_id, $request_type, $loggedInUserId);
@@ -2979,17 +3000,6 @@ error_log("result: $result");//(**)
 
         $archivedJobs = $userDao->getUserArchivedTasks($user_id, 0, 10);
         $user_tags = $userDao->getUserTags($user_id);
-        $user_orgs = $userDao->find_all_orgs_for_user($user_id);
-        $linguist_orgs_for_admin = [];
-        if ($user_orgs) {
-            $logged_in_user_orgs = $userDao->find_all_orgs_for_user($loggedInUserId);
-            $admin_orgs = [];
-            foreach ($logged_in_user_orgs as $logged_in_user_org)
-               if ($logged_in_user_org['roles']&(NGO_ADMIN | NGO_PROJECT_OFFICER)) $admin_orgs[$logged_in_user_org['id']] = 1;
-            foreach ($user_orgs as $user_org)
-                if (!empty($admin_orgs[$user_org['id']])) $linguist_orgs_for_admin[] = $user_org['id'];
-        }
-
         $badges = $userDao->getUserBadges($user_id);
         $userQualifiedPairs = $userDao->getUserQualifiedPairs($user_id);
 
@@ -3198,8 +3208,8 @@ error_log("result: $result");//(**)
 
     public static function userPrintRequest(Request $request, Response $response, $args)
     {
-        $user_id = $args['user_id'];
-        $request_type = $args['request_type'];
+        $user_id = (int)$args['user_id'];
+        $request_type = (int)$args['request_type'];
         $userDao = new DAO\UserDao();
         $print_data = $userDao->get_print_request_by_user($user_id, $request_type);
         $print_data_val = [];
@@ -3599,7 +3609,7 @@ EOF;
     public function editTaskStreamNotification(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $userId = $args['user_id'];
+        $userId = (int)$args['user_id'];
 
         $userDao = new DAO\UserDao();
         $taskDao = new DAO\TaskDao();
@@ -3672,7 +3682,7 @@ EOF;
     public function userTaskReviews(Request $request, Response $response, $args)
     {
         global $app, $template_data;
-        $taskId = $args['task_id'];
+        $taskId = (int)$args['task_id'];
 
         $taskDao = new DAO\TaskDao();
         $projectDao = new DAO\ProjectDao();
@@ -3710,7 +3720,6 @@ EOF;
 
     public function docusign_redirect_uri()
     {
-        error_log('docusign_redirect_uri:' . print_r($_GET, 1));
         die;
     }
 
@@ -3720,7 +3729,6 @@ EOF;
 
         $body = (string)$request->getBody();
         $docusign_hook = json_decode($body, 1);
-        error_log('docusign_hook:' . print_r($docusign_hook, 1));
         if (!empty($docusign_hook['data']['envelopeId']) && !empty($docusign_hook['event']) && ($docusign_hook['event'] == 'envelope-completed' || (!empty($docusign_hook['data']['recipientId']) && $docusign_hook['data']['recipientId'] == 1)))
             $userDao->update_sent_contract($docusign_hook['event'], $docusign_hook['data']['envelopeId']);
         die;
@@ -3728,7 +3736,7 @@ EOF;
 
     public function getInvoice(Request $request, Response $response, $args)
     {
-        [$filename, $file] = $this->get_invoice_pdf($args['invoice_number']);
+        [$filename, $file] = $this->get_invoice_pdf((int)$args['invoice_number']);
         $response->getBody()->write($file);
         return $response->withHeader('Content-Type', 'application/pdf')->withHeader('Content-Disposition', 'inline; filename="' . $filename . '"');
     }
@@ -3900,8 +3908,8 @@ foreach ($rows as $index => $row) {
         $orgDao = new DAO\OrganisationDao();
         $adminDao = new DAO\AdminDao();
 
-        $content_id = !empty($args['content_id']) ? $args['content_id'] : 0;
-        $org_id = !empty($args['org_id']) ? $args['org_id'] : 0;
+        $content_id = !empty($args['content_id']) ? (int)$args['content_id'] : 0;
+        $org_id = !empty($args['org_id']) ? (int)$args['org_id'] : 0;
 
         $sesskey = Common\Lib\UserSession::getCSRFKey();
 
@@ -4023,7 +4031,7 @@ foreach ($rows as $index => $row) {
     {
         $userDao = new DAO\UserDao();
 
-        $attachments = $userDao->get_content_item_attachments($args['content_id'], $args['is_image'], $args['sorting_order']);
+        $attachments = $userDao->get_content_item_attachments((int)$args['content_id'], (int)$args['is_image'], (int)$args['sorting_order']);
         if (empty($attachments)) return $response;
 
         header('Content-type: ' . $attachments[0]['mimetype']);
@@ -4041,7 +4049,7 @@ foreach ($rows as $index => $row) {
         global $template_data;
         $userDao = new DAO\UserDao();
 
-        $org_id = !empty($args['org_id']) ? $args['org_id'] : 0;
+        $org_id = !empty($args['org_id']) ? (int)$args['org_id'] : 0;
 
         $template_data = array_merge($template_data, ['items' => $userDao->get_all_content_items($org_id), 'org_id' => $org_id]);
         return UserRouteHandler::render('user/content_items.tpl', $response);
@@ -4053,7 +4061,7 @@ foreach ($rows as $index => $row) {
 
         $userDao = new DAO\UserDao();
 
-        $news = $userDao->get_content_items(null, $args['type'], null, null, 1, null, null, null, 0, 0);
+        $news = $userDao->get_content_items(null, (int)$args['type'], null, null, 1, null, null, null, 0, 0);
         $images = [];
         foreach ($news as $new) {
             if ($new['number_images']) {
@@ -4072,7 +4080,7 @@ foreach ($rows as $index => $row) {
             'extra_styles'  => $extra_styles,
             'news'   => $news,
             'images' => $images,
-            'type'   => $args['type'],
+            'type'   => (int)$args['type'],
             'sesskey' => Common\Lib\UserSession::getCSRFKey(),
             ]);
 
@@ -4086,7 +4094,7 @@ foreach ($rows as $index => $row) {
         $userDao = new DAO\UserDao();
         $adminDao = new DAO\AdminDao();
 
-        $new = $userDao->get_content_items($args['item_id'], null, null, null, ($adminDao->get_roles(Common\Lib\UserSession::getCurrentUserID())&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER)) ? null : 1, null, null, null, 0, 0);
+        $new = $userDao->get_content_items((int)$args['item_id'], null, null, null, ($adminDao->get_roles(Common\Lib\UserSession::getCurrentUserID())&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER)) ? null : 1, null, null, null, 0, 0);
         if (!empty($new)) $new = $new[0]; else $new = [];
         $image = '';
         if (!empty($new['number_images'])) {
@@ -4094,7 +4102,7 @@ foreach ($rows as $index => $row) {
             if ($result) $image = base64_encode($result[0]['attachment']);
         }
 
-        $userDao->increment_content_item_views($args['item_id']);
+        $userDao->increment_content_item_views((int)$args['item_id']);
 
         $extra_scripts  = "<script type=\"text/javascript\" src=\"{$app->getRouteCollector()->getRouteParser()->urlFor("home")}ui/js/Parameters.js\"></script>";
         $extra_scripts .= "<script type=\"text/javascript\" src=\"{$app->getRouteCollector()->getRouteParser()->urlFor("home")}ui/js/Home5.js\" async></script>";
@@ -4117,7 +4125,7 @@ foreach ($rows as $index => $row) {
 
         $result = 1;
         if (Common\Lib\UserSession::checkCSRFKey($request->getParsedBody(), 'content_item_increment_views')) $result = 0;
-        if ($result) $userDao->increment_content_item_views($args['id']);
+        if ($result) $userDao->increment_content_item_views((int)$args['id']);
         $results = json_encode(['result'=> $result]);
         $response->getBody()->write($results);
         return $response->withHeader('Content-Type', 'application/json');
@@ -4127,7 +4135,7 @@ foreach ($rows as $index => $row) {
     {
         $userDao = new DAO\UserDao();
 
-        if ($_SERVER['HTTP_TWBKEY'] == Common\Lib\Settings::get('tarjimly.twb_key')) $userDao->increment_content_item_views($args['id']);
+        if ($_SERVER['HTTP_TWBKEY'] == Common\Lib\Settings::get('tarjimly.twb_key')) $userDao->increment_content_item_views((int)$args['id']);
         $response->getBody()->write(json_encode(['result' => 1]));
         return $response->withHeader('Content-Type', 'application/json');
     }
@@ -4258,7 +4266,7 @@ foreach ($rows as $index => $row) {
 
         if ($request->getMethod() === 'POST' && $_SERVER['HTTP_TWBKEY'] == Common\Lib\Settings::get('tarjimly.twb_key')) {
             $body = (string)$request->getBody();
-error_log("t_create_org: $body");//(**)
+            error_log("t_create_org: $body");
             $post = json_decode($body, true);
             if (!empty($post['name'])) $post['name'] = mb_substr(str_replace(['<', '>', '"', '&'], ' ', $post['name']), 0, 128);
             $result = LibAPI\PDOWrapper::call('getOrg', 'null,' . LibAPI\PDOWrapper::cleanseWrapStr($post['name']) . ',null,null,null,null,null,null,null');
@@ -4332,7 +4340,6 @@ error_log("t_create_org: $body");//(**)
                 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json', 'Authorization: Bearer ' . Common\Lib\Settings::get('tarjimly.api_key')]);
                 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
                 $dummy = curl_exec($ch);
-error_log("dummy: $dummy");//(**)
 
                 if ($post['twb_roles'] >= 4) $userDao->update_terms_accepted($user_id, 3);
                 else                         $userDao->update_terms_accepted($user_id, 2);
@@ -4348,12 +4355,12 @@ error_log("dummy: $dummy");//(**)
 
     public function t_download_community(Request $request, Response $response, $args)
     {
-        $org_id = (string)$args['org_id'];
+        $org_id = (string)(int)$args['org_id'];
 
         $adminDao = new DAO\AdminDao();
 
         if (self::t_validate($org_id)) {
-            $org_members = $adminDao->getOrgMembers($args['org_id']);
+            $org_members = $adminDao->getOrgMembers((int)$args['org_id']);
             $file = "\xEF\xBB\xBF" . '"user_id","Given Name/Display Name","Family Name","email","Roles","Language Pairs"' . "\n";
             foreach ($org_members as $om) {
                 if (strpos($om['roles_text'], 'NGO Linguist') !== false) {
