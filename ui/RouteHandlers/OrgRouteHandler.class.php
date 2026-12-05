@@ -213,7 +213,7 @@ class OrgRouteHandler
                     else throw new Common\Exceptions\SolasMatchException('Name conflict', Common\Enums\HttpStatusEnum::CONFLICT);
                     if ($new_org) {
                         $org_id = $new_org->getId();
-                        LibAPI\PDOWrapper::call('add_org_TWB_contact', Lib\PDOWrapper::cleanse($org_id) . ',' . Lib\PDOWrapper::cleanse($user_id));
+                        LibAPI\PDOWrapper::call('add_org_TWB_contact', LibAPI\PDOWrapper::cleanse($org_id) . ',' . LibAPI\PDOWrapper::cleanse($user_id));
                         LibAPI\PDOWrapper::call('insert_queue_request', "3,100,0,0,$org_id,0,0,0,''"); // OrgCreatedNotificationRequest
                         $org_name = $org->getName();
                         $org_biography = $org->getBiography();
