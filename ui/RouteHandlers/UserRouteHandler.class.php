@@ -2857,8 +2857,10 @@ error_log("dummy: $dummy");//(**)
             $admin_orgs = [];
             foreach ($logged_in_user_orgs as $logged_in_user_org)
                if ($logged_in_user_org['roles']&(NGO_ADMIN | NGO_PROJECT_OFFICER)) $admin_orgs[$logged_in_user_org['id']] = 1;
+error_log("admin_orgs..." . print_r($admin_orgs, 1));
             foreach ($user_orgs as $user_org)
                 if (!empty($admin_orgs[$user_org['id']])) $linguist_orgs_for_admin[] = $user_org['id'];
+error_log("linguist_orgs_for_admin..." . print_r($linguist_orgs_for_admin, 1));
         }
 
         if ($request->getMethod() === 'POST') {
@@ -2872,6 +2874,8 @@ error_log("dummy: $dummy");//(**)
 
             if (isset($post['revoke'])) {
                 $org_id = (int)$post['org_id'];
+error_log("org_id: $org_id");
+error_log("linguist_orgs_for_admin..." . print_r($linguist_orgs_for_admin, 1));
               if ($private_access || $roles&(SITE_ADMIN | PROJECT_OFFICER | COMMUNITY_OFFICER) || in_array($org_id, $linguist_orgs_for_admin)) {
                 $adminDao->adjust_org_admin($user_id, $org_id, NGO_ADMIN | NGO_PROJECT_OFFICER | NGO_LINGUIST, 0);
                 $adminDao->adjust_org_admin($user_id, 0, 0, LINGUIST);
