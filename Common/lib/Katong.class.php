@@ -195,7 +195,7 @@ class Katong
     /**
      * Assign (or reassign) a task. Katong has no unassign, so to "unassign" assign to the default user.
      */
-    public static function assign_task($task_uid, $assignee_id, $display_name, $role, $deadline = null)
+    public static function assign_task($task_uid, $assignee_id, $display_name, $role, $deadline = null, $return_url = null)
     {
 error_log("assign_task($task_uid, $assignee_id, $display_name, $role, $deadline = null)");
         $data = [
@@ -204,14 +204,15 @@ error_log("assign_task($task_uid, $assignee_id, $display_name, $role, $deadline 
             'role'         => $role,
         ];
         if (!empty($deadline))  $data['deadline']  = self::iso_date($deadline);
+        if (!empty($return_url)) $data['return_url'] = $return_url; // The editor's Back link (assigning again without it removes it)
         [$code, $result] = self::request('POST', "tasks/$task_uid/assign", $data);
         if ($code != 200) return 0;
         return $result;
     }
 
-    public static function unassign_task($task_uid, $role, $deadline = null)
+    public static function unassign_task($task_uid, $role, $deadline = null, $return_url = null)
     {
-        return self::assign_task($task_uid, self::default_user_id(), self::default_user_name(), $role, $deadline);
+        return self::assign_task($task_uid, self::default_user_id(), self::default_user_name(), $role, $deadline, $return_url);
     }
 
     public static function cancel_task($task_uid, $reason = null)

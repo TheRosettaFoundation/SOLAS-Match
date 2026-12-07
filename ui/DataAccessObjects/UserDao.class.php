@@ -527,7 +527,8 @@ error_log("claimTask($userId, $taskId, ..., $project_id, ...)");
                 error_log("katong_assign: no name for $user_id");
             }
         }
-        $result = Common\Lib\Katong::assign_task($memsource_task['memsource_task_uid'], $user_id, $display_name, Common\Lib\Katong::role_for_level($memsource_task['workflowLevel']), $task->getDeadline());
+        $result = Common\Lib\Katong::assign_task($memsource_task['memsource_task_uid'], $user_id, $display_name, Common\Lib\Katong::role_for_level($memsource_task['workflowLevel']), $task->getDeadline(),
+            Common\Lib\Settings::get('site.location') . "task/{$task->getId()}/view/");
         error_log("katong_assign({$memsource_task['memsource_task_uid']}, $user_id): " . ($result ? 'OK' : 'FAILED'));
         return $result ? 1 : 0;
     }
