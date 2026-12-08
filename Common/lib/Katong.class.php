@@ -32,7 +32,7 @@ class Katong
     const TRANSLATION_WWC_WEIGHTS = ['tm_101' => 0.10, 'tm_100' => 0.20, 'fuzzy_95_99' => 0.35, 'fuzzy_85_94' => 0.60, 'fuzzy_75_84' => 0.80, 'mt' => 0.60, 'new' => 1.00];
 
     // A round 1 Revision step, or a human Translation step, with a WWC above this is split so each part averages less than it
-    const SPLIT_WWC = 2000;
+    const SPLIT_WWC = 50;//(**)2000;
 
     // Katong accepts 2..20 parts
     const MAX_SPLIT_PARTS = 20;
