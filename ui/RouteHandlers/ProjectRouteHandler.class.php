@@ -352,12 +352,7 @@ error_log("katong_sync_job_tasks($project_id...)");
         }
 
         // Which languages have a human Translation step (no usable MT: Katong turned the mt task into a translate task, same id)
-        $human_lang = [];
-        $kind_by_uid = [];
-        foreach ($job['tasks'] as $katong_task) {
-            $kind_by_uid[$katong_task['id']] = $katong_task['kind'];
-            if ($katong_task['kind'] === 'translate') $human_lang[$katong_task['target_lang']] = 1;
-        }
+        [$kind_by_uid, $human_lang] = $this->katong_task_kinds($job);
 
         // When the Translation step's hook arrives (MT completed, or MT not possible) its word bands are known. Then, per language:
         //  - a human Translation task is split if its translation WWC is over 2000
@@ -414,7 +409,10 @@ error_log("katong_sync_job_tasks($project_id...)");
             }
         }
         if ($split_done) {
-            if ($new_job = Common\Lib\Katong::get_job($katong_project['job_uid'])) $job = $new_job; // Now lists parts 2..n with seg_begin/seg_end
+            if ($new_job = Common\Lib\Katong::get_job($katong_project['job_uid'])) {
+                $job = $new_job; // Now lists parts 2..n with seg_begin/seg_end
+                [$kind_by_uid, $human_lang] = $this->katong_task_kinds($job); // Include the new parts' ids
+            }
         }
 
         // A split Translation task keeps its id as part 1: update the existing TWB task (internalId "L.1", segment range, words)
@@ -478,7 +476,7 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
             foreach ($this->katong_created_tasks as $uid => $task_id) {
                 $memsource_task = $projectDao->get_memsource_task($task_id);
                 if ($memsource_task && $memsource_task['workflowLevel'] == 1) {
-                    if ($kind_by_uid[$uid] === 'mt') { // A human Translation task (kind translate) is left for linguists to claim
+                    if (($kind_by_uid[$uid] ?? '') === 'mt') { // A human Translation task (kind translate) is left for linguists to claim
                         if ($default_user_id) {
                             if (!$taskDao->taskIsClaimed($task_id)) $taskDao->claimTaskAndDeny($task_id, $default_user_id, $memsource_task);
                         } else error_log('Katong: katong.default_user_id is not set, Translation task not claimed');
@@ -506,6 +504,21 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
             }
         }
         return count($parts);
+    }
+
+    /**
+     * Katong task id => kind, and the languages whose Translation step is human translation
+     * (no usable MT: Katong turned the mt task into a translate task, same id)
+     */
+    private function katong_task_kinds($job)
+    {
+        $kind_by_uid = [];
+        $human_lang = [];
+        foreach ($job['tasks'] as $katong_task) {
+            $kind_by_uid[$katong_task['id']] = $katong_task['kind'];
+            if ($katong_task['kind'] === 'translate') $human_lang[$katong_task['target_lang']] = 1;
+        }
+        return [$kind_by_uid, $human_lang];
     }
 
     /**
