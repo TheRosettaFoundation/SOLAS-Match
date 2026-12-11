@@ -957,6 +957,16 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
         $memsource_project_sync = 0;
         $parent_tasks_filter = [];
         $split_uids_filter = [];
+
+        // Katong: the parts of a split (internalId "L.n") all arrive in this one call. Their claimable check is deferred until
+        // all of a language's parts exist, then that language's prerequisites are rebuilt from scratch (Phrase gets a clean
+        // start because split tasks are deleted and recreated; a Katong split keeps part 1's task and its old links)
+        $split_top_levels = [];
+        foreach ($hook as $part) {
+            if (!empty($part['internalId']) && strpos((string)$part['internalId'], '.') !== false) $split_top_levels[$projectDao->get_top_level($part['internalId'])] = 1;
+        }
+        $katong_deferred = []; // top level => [project_id, workflow_levels]
+
         foreach ($hook as $part) {
             $task = new Common\Protobufs\Models\Task();
 
@@ -1134,7 +1144,11 @@ error_log("set_memsource_task($task_id... {$part['uid']}...), success: $success"
                 }
             }
 
-            if($projectDao->is_task_claimable($task_id)) $taskDao->setTaskStatus($task_id, Common\Enums\TaskStatusEnum::PENDING_CLAIM);
+            if ($is_katong && isset($split_top_levels[$top_level])) {
+                $katong_deferred[$top_level] = [$project_id, $workflow_levels]; // Wait for the language's other parts
+            } else {
+                if($projectDao->is_task_claimable($task_id)) $taskDao->setTaskStatus($task_id, Common\Enums\TaskStatusEnum::PENDING_CLAIM);
+            }
 
             if ($self_service_project) {
                 $creator = $taskDao->get_self_creator_from_project_file($project_id);
@@ -1194,6 +1208,58 @@ error_log(print_r($result, true));//(**)
             }
         }
         if ($memsource_project_sync) $projectDao->sync_split_jobs($memsource_project_sync, $split_uids_filter, $parent_tasks_filter, $words_default, 1);
+
+        // Katong: all split parts are in, rebuild each split language's prerequisites and then check what is claimable
+        foreach ($katong_deferred as $top_level => [$project_id, $workflow_levels]) {
+            $this->katong_reapply_language_prerequisites($project_id, (string)$top_level, $workflow_levels);
+        }
+    }
+
+    /**
+     * Katong split: delete all taskclaims_required_to_make_claimable for one language (top level of internalId) of a project,
+     * reapply them for every task of that language (same rules as create_task), then make claimable any task that now is
+     */
+    private function katong_reapply_language_prerequisites($project_id, $top_level, $workflow_levels)
+    {
+        $projectDao = new DAO\ProjectDao();
+        $taskDao    = new DAO\TaskDao();
+        $projectDao->delete_taskclaims_required_for_language($project_id, $top_level);
+
+        $forward_order = [];
+        $reverse_order = [];
+        foreach ($workflow_levels as $i => $workflow_level) {
+            if (!empty(Common\Enums\TaskTypeEnum::$task_type_to_enum[$workflow_level])) {
+                $forward_order[Common\Enums\TaskTypeEnum::$task_type_to_enum[$workflow_level]] = ($i == 11 || empty(Common\Enums\TaskTypeEnum::$task_type_to_enum[$workflow_levels[$i + 1]])) ? 0 : Common\Enums\TaskTypeEnum::$task_type_to_enum[$workflow_levels[$i + 1]];
+                $reverse_order[Common\Enums\TaskTypeEnum::$task_type_to_enum[$workflow_level]] = ($i ==  0 || empty(Common\Enums\TaskTypeEnum::$task_type_to_enum[$workflow_levels[$i - 1]])) ? 0 : Common\Enums\TaskTypeEnum::$task_type_to_enum[$workflow_levels[$i - 1]];
+            }
+        }
+
+        $project_tasks = $projectDao->get_tasks_for_project($project_id);
+        $language_tasks = [];
+        foreach ($project_tasks as $project_task) {
+            if ($top_level == $projectDao->get_top_level($project_task['internalId'])) $language_tasks[] = $project_task;
+        }
+
+        foreach ($language_tasks as $language_task) {
+            $task_id  = $language_task['task_id'];
+            $taskType = $language_task['task-type_id'];
+            foreach ($language_tasks as $project_task) {
+                if (!empty($forward_order[$taskType])) {
+                     if ($forward_order[$taskType] == $project_task['task-type_id'])
+                         $projectDao->set_taskclaims_required_to_make_claimable_ignore($task_id, $project_task['task_id'], $project_id);
+                }
+                if (!empty($reverse_order[$taskType]) && $taskType != Common\Enums\TaskTypeEnum::SPOT_QUALITY_INSPECTION && $taskType != Common\Enums\TaskTypeEnum::QUALITY_EVALUATION) {
+                     if ($reverse_order[$taskType] == $project_task['task-type_id'])
+                         $projectDao->set_taskclaims_required_to_make_claimable_ignore($project_task['task_id'], $task_id, $project_id);
+                }
+            }
+        }
+
+        foreach ($language_tasks as $language_task) {
+            $task_id = $language_task['task_id'];
+            if ($taskDao->getTaskStatus($task_id) < Common\Enums\TaskStatusEnum::PENDING_CLAIM && $projectDao->is_task_claimable($task_id)) $taskDao->setTaskStatus($task_id, Common\Enums\TaskStatusEnum::PENDING_CLAIM);
+        }
+        error_log("Katong prerequisites rebuilt for project $project_id, language $top_level (" . count($language_tasks) . ' tasks)');
     }
 
     private function update_task_status($hook)

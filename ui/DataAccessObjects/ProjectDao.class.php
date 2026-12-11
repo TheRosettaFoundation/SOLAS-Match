@@ -1471,6 +1471,22 @@ error_log("delete_not_accepted_user DELETE uid: $uid, errno: $errno, responseCod
         LibAPI\PDOWrapper::call('set_taskclaims_required_to_make_claimable', LibAPI\PDOWrapper::cleanse($task_id) . ',' . LibAPI\PDOWrapper::cleanse($claimable_task_id) . ',' . LibAPI\PDOWrapper::cleanse($project_id));
     }
 
+    /**
+     * Same as set_taskclaims_required_to_make_claimable() but ignores a pair already present (Katong prerequisite rebuild)
+     */
+    public function set_taskclaims_required_to_make_claimable_ignore($task_id, $claimable_task_id, $project_id)
+    {
+        LibAPI\PDOWrapper::call('set_taskclaims_required_to_make_claimable_ignore', LibAPI\PDOWrapper::cleanse($task_id) . ',' . LibAPI\PDOWrapper::cleanse($claimable_task_id) . ',' . LibAPI\PDOWrapper::cleanse($project_id));
+    }
+
+    /**
+     * Delete all taskclaims_required_to_make_claimable for one language (top level of MemsourceTasks.internalId) of a project
+     */
+    public function delete_taskclaims_required_for_language($project_id, $top_level)
+    {
+        LibAPI\PDOWrapper::call('delete_taskclaims_required_for_language', LibAPI\PDOWrapper::cleanse($project_id) . ',' . LibAPI\PDOWrapper::cleanseWrapStr($top_level));
+    }
+
     public function is_task_claimable($claimable_task_id)
     {
         $result = LibAPI\PDOWrapper::call('is_task_claimable', LibAPI\PDOWrapper::cleanse($claimable_task_id));
