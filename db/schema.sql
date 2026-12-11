@@ -16891,6 +16891,33 @@ BEGIN
 END//
 DELIMITER ;
 
+DROP PROCEDURE IF EXISTS `set_taskclaims_required_to_make_claimable_ignore`;
+DELIMITER //
+CREATE DEFINER=`root`@`localhost` PROCEDURE `set_taskclaims_required_to_make_claimable_ignore`(IN tID BIGINT, IN claimable_tID BIGINT, IN pID INT)
+BEGIN
+    INSERT IGNORE INTO taskclaims_required_to_make_claimable (task_id, claimable_task_id, project_id) VALUES (tID, claimable_tID, pID);
+END//
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `delete_taskclaims_required_for_language`;
+DELIMITER //
+CREATE DEFINER=`root`@`localhost` PROCEDURE `delete_taskclaims_required_for_language`(IN pID INT, IN topLevel VARCHAR(40))
+BEGIN
+    DELETE tc
+    FROM taskclaims_required_to_make_claimable tc
+    WHERE tc.project_id=pID AND (
+        tc.task_id IN (
+            SELECT mt.task_id FROM MemsourceTasks mt JOIN Tasks t ON mt.task_id=t.id
+            WHERE t.project_id=pID AND SUBSTRING_INDEX(mt.internalId, '.', 1)=topLevel
+        ) OR
+        tc.claimable_task_id IN (
+            SELECT mt.task_id FROM MemsourceTasks mt JOIN Tasks t ON mt.task_id=t.id
+            WHERE t.project_id=pID AND SUBSTRING_INDEX(mt.internalId, '.', 1)=topLevel
+        )
+    );
+END//
+DELIMITER ;
+
 DROP PROCEDURE IF EXISTS `get_tasks_tms`;
 DELIMITER //
 CREATE DEFINER=`root`@`localhost` PROCEDURE `get_tasks_tms`(IN tID BIGINT UNSIGNED)
