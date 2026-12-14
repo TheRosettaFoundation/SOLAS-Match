@@ -1202,7 +1202,7 @@ If a language is to be removed from this list, the community will be informed be
         <i class="fa-solid fa-print me-2"></i> Download Certification of Volunteer Activity
     </a>
 {/if}
-{if !($roles&0xFFFFFFFC)  $user_badges['recognition_points'] >= 15000}
+{if !($roles&0xFFFFFFFC) && $user_badges['recognition_points'] >= 15000}
     <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess "target="_blank">
         <i class="fa-solid fa-print me-2"></i> Download Reference Letter
     </a>
