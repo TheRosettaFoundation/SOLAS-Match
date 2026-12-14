@@ -229,6 +229,12 @@ class UserRouteHandler
             ->add('\SolasMatch\UI\Lib\Middleware:authIsSiteAdmin_any')
             ->setName('downloadletter');
 
+        $app->get(
+            '/download_certificate/{type}[/]',
+            '\SolasMatch\UI\RouteHandlers\UserRouteHandler:download_certificate')
+            ->add('\SolasMatch\UI\Lib\Middleware:authUserIsLoggedIn')
+            ->setName('download_certificate');
+
             $app->map(['GET', 'POST'],
             '/{filename}/download[/]',
             '\SolasMatch\UI\RouteHandlers\UserRouteHandler:download')
@@ -3505,6 +3511,21 @@ EOF;
         $file_name = 'Reference_' . $firstName . '_' .$lastName . '_'. date('Y-m-d') . '.pdf';
         $pdf->Output($file_name, 'I');
         exit;
+    }
+
+    public static function download_certificate(Request $request, Response $response, $args)
+    {
+        $type = (int)$args['type'];
+
+        $userDao = new DAO\UserDao();
+        $user_id = Common\Lib\UserSession::getCurrentUserID();
+
+        if ($userDao->get_points_for_badges($user_id)['recognition_points'] < ($type ? 15000 : 5000)) exit;
+
+        $userDao->insert_print_request($user_id, $type, $user_id);
+        $args['valid_key'] = $userDao->get_print_request_by_user($user_id, $type)[0]['valid_key'];
+        if ($type) self::downloadletter($request, $response, $args);
+        else       self::generatevolunteercertificate($request, $response, $args);
     }
 
     public static function join_with_and($array, $sub, $with) {
