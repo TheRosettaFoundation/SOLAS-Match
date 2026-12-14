@@ -1198,14 +1198,22 @@ If a language is to be removed from this list, the community will be informed be
 
 
 {if $roles <= 3 && $user_badges['recognition_points'] >= 5000}
-    <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess "target="_blank">
-        <i class="fa-solid fa-print me-2"></i> Download Certification of Volunteer Activity
-    </a>
+    <div class="mt-2 p-4 rounded-3 bg-body">
+    <div class="d-flex justify-content-between mb-4 flex-wrap ">
+        <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess "target="_blank">
+            <i class="fa-solid fa-print me-2"></i> Download Certification of Volunteer Activity
+        </a>
+    </div>
+    </div>
 {/if}
 {if $roles <= 3 && $user_badges['recognition_points'] >= 15000}
-    <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess "target="_blank">
-        <i class="fa-solid fa-print me-2"></i> Download Reference Letter
-    </a>
+    <div class="mt-2 p-4 rounded-3 bg-body">
+    <div class="d-flex justify-content-between mb-4 flex-wrap ">
+        <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess "target="_blank">
+            <i class="fa-solid fa-print me-2"></i> Download Reference Letter
+        </a>
+    </div>
+    </div>
 {/if}
 
 {if $roles & ($SITE_ADMIN + $COMMUNITY_OFFICER)}
