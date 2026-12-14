@@ -1197,7 +1197,7 @@ If a language is to be removed from this list, the community will be informed be
 {/if}
 
 
-{if $roles <= 3 && $user_badges['recognition_points'] >= 5000*0+162221}
+{if $roles <= 3 && $user_badges['recognition_points'] >= 5000}
     <div class="mt-2 p-4 rounded-3 bg-body">
     <div class="d-flex justify-content-between mb-4 flex-wrap ">
         <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess "target="_blank">
@@ -1206,7 +1206,7 @@ If a language is to be removed from this list, the community will be informed be
     </div>
     </div>
 {/if}
-{if $roles <= 3 && $user_badges['recognition_points'] >= 15000*0+162222}
+{if $roles <= 3 && $user_badges['recognition_points'] >= 15000}
     <div class="mt-2 p-4 rounded-3 bg-body">
     <div class="d-flex justify-content-between mb-4 flex-wrap ">
         <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess "target="_blank">
