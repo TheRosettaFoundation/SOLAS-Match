@@ -1197,12 +1197,12 @@ If a language is to be removed from this list, the community will be informed be
 {/if}
 
 
-{if !($roles&0xFFFFFFFC) && $user_badges['recognition_points'] >= 5000}
+{if $roles <= 3 && $user_badges['recognition_points'] >= 5000}
     <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess "target="_blank">
         <i class="fa-solid fa-print me-2"></i> Download Certification of Volunteer Activity
     </a>
 {/if}
-{if !($roles&0xFFFFFFFC) && $user_badges['recognition_points'] >= 15000}
+{if $roles <= 3 && $user_badges['recognition_points'] >= 15000}
     <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess "target="_blank">
         <i class="fa-solid fa-print me-2"></i> Download Reference Letter
     </a>
