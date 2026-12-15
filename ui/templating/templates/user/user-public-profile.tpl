@@ -678,6 +678,7 @@ If you work on a revision task or a proofreading/approval task and notice that t
 </p>
  
 <h2><span style="color: #9e6100;">Rewards offered</span></h2>
+<p>Once you meet the relevant requirement, you can click on “Download” to receive your file.</p>
 <div class="row">
 <div class="col-xs-12 col-md-6">
 <div class="border border-1 border-primaryDark rounded-3 w-100">
@@ -691,13 +692,25 @@ If you work on a revision task or a proofreading/approval task and notice that t
        <div class=" d-flex  border-bottom border-primaryDark  p-2" >
 
       <div class="  me-4 ">5,000</div>
-      <div class=" flex-grow-1 text-end" >Certification of volunteer activity</div>
+      <div class=" flex-grow-1 text-end" >Certification of volunteer activity
+          {if $roles <= 3 && $user_badges['recognition_points'] >= 5000}
+              <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess "target="_blank">
+                  <i class="fa-solid fa-print me-2"></i> Download
+              </a>
+          {/if}
+      </div>
     </div>
 
       <div class=" d-flex  border-bottom border-primaryDark  p-2" >
 
       <div class=" me-4">15,000</div>
-      <div class=" flex-grow-1 text-end" >Reference Letter</div>
+      <div class=" flex-grow-1 text-end" >Reference Letter
+          {if $roles <= 3 && $user_badges['recognition_points'] >= 15000}
+              <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess "target="_blank">
+                  <i class="fa-solid fa-print me-2"></i> Download
+              </a>
+           {/if}
+      </div>
     </div>
 
 
@@ -1196,25 +1209,6 @@ If a language is to be removed from this list, the community will be informed be
 {if $roles & ($SITE_ADMIN + $PROJECT_OFFICER + $COMMUNITY_OFFICER)}
 {/if}
 
-
-{if $roles <= 3 && $user_badges['recognition_points'] >= 5000}
-    <div class="mt-2 p-4 rounded-3 bg-body">
-    <div class="d-flex justify-content-between mb-4 flex-wrap ">
-        <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess "target="_blank">
-            <i class="fa-solid fa-print me-2"></i> Download Certification of Volunteer Activity
-        </a>
-    </div>
-    </div>
-{/if}
-{if $roles <= 3 && $user_badges['recognition_points'] >= 15000}
-    <div class="mt-2 p-4 rounded-3 bg-body">
-    <div class="d-flex justify-content-between mb-4 flex-wrap ">
-        <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess "target="_blank">
-            <i class="fa-solid fa-print me-2"></i> Download Reference Letter
-        </a>
-    </div>
-    </div>
-{/if}
 
 {if $roles & ($SITE_ADMIN + $COMMUNITY_OFFICER)}
 <div class="mt-2 p-4 rounded-3 bg-body">
