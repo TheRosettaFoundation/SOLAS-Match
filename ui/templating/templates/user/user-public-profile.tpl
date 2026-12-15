@@ -683,43 +683,39 @@ If you work on a revision task or a proofreading/approval task and notice that t
 <div class="col-xs-12 col-md-6">
 <div class="border border-1 border-primaryDark rounded-3 w-100">
 
-   <div class=" d-flex  border-bottom border-primaryDark  p-2  px-2 " >
-
+  <div class="d-flex border-bottom border-primaryDark p-2 px-2">
       <div class="fw-bold me-4">Points</div>
       <div class="fw-bold flex-grow-1 text-end" >Reward</div>
-    </div>
+  </div>
 
-       <div class=" d-flex  border-bottom border-primaryDark  p-2" >
-
-      <div class="  me-4 ">5,000</div>
-      <div class=" flex-grow-1 text-end" >Certification of volunteer activity
+  <div class="d-flex border-bottom border-primaryDark p-2">
+      <div class="me-4">5,000</div>
+      <div class="flex-grow-1 d-flex align-items-center justify-content-end gap-2">
+          <span>Certification of volunteer activity</span>
           {if $roles <= 3 && $user_badges['recognition_points'] >= 5000}
-              <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess "target="_blank">
+              <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess text-nowrap" target="_blank">
                   <i class="fa-solid fa-print me-2"></i> Download
               </a>
           {/if}
       </div>
-    </div>
+  </div>
 
-      <div class=" d-flex  border-bottom border-primaryDark  p-2" >
-
-      <div class=" me-4">15,000</div>
-      <div class=" flex-grow-1 text-end" >Reference Letter
+  <div class="d-flex border-bottom border-primaryDark p-2">
+      <div class="me-4">15,000</div>
+      <div class="flex-grow-1 d-flex align-items-center justify-content-end gap-2">
+          <span>Reference Letter</span>
           {if $roles <= 3 && $user_badges['recognition_points'] >= 15000}
-              <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess "target="_blank">
+              <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess text-nowrap" target="_blank">
                   <i class="fa-solid fa-print me-2"></i> Download
               </a>
-           {/if}
+          {/if}
       </div>
-    </div>
+  </div>
 
-
-     <div class=" d-flex   p-2" >
-
-      <div class="  me-4">30,000</div>
-      <div class=" flex-grow-1 text-end " >Recommendation on professional platforms</div>
-    </div>
-
+  <div class="d-flex p-2">
+      <div class="me-4">30,000</div>
+      <div class="flex-grow-1 text-end">Recommendation on professional platforms</div>
+  </div>
 
 </div>
 
