@@ -692,11 +692,11 @@ If you work on a revision task or a proofreading/approval task and notice that t
       <div class="me-4">5,000</div>
       <div class="flex-grow-1 d-flex align-items-center justify-content-end gap-2">
           <span>Certification of volunteer activity</span>
-          {if $roles <= 3 && $user_badges['recognition_points'] >= 5000*10000}
+          {if $roles <= 3 && $user_badges['recognition_points'] >= 5000}
               <a href="{urlFor name="download_certificate" options="type.0"}" class="btnSuccess text-nowrap" target="_blank">
                   <i class="fa-solid fa-print me-2"></i> Download
               </a>
-          {elseif $roles <= 3 && $user_badges['recognition_points'] < 5000*10000}
+          {elseif $roles <= 3 && $user_badges['recognition_points'] < 5000}
               <span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-title="Accrue more points to unlock this reward!" title="Accrue more points to unlock this reward!">
               <a class="btnSuccess text-nowrap disabled opacity-50" role="button" aria-disabled="true">
                   <i class="fa-solid fa-print me-2"></i> Download
@@ -710,11 +710,11 @@ If you work on a revision task or a proofreading/approval task and notice that t
       <div class="me-4">15,000</div>
       <div class="flex-grow-1 d-flex align-items-center justify-content-end gap-2">
           <span>Reference Letter</span>
-          {if $roles <= 3 && $user_badges['recognition_points'] >= 15000*10000}
+          {if $roles <= 3 && $user_badges['recognition_points'] >= 15000}
               <a href="{urlFor name="download_certificate" options="type.1"}" class="btnSuccess text-nowrap" target="_blank">
                   <i class="fa-solid fa-print me-2"></i> Download
               </a>
-          {elseif $roles <= 3 && $user_badges['recognition_points'] < 15000*10000}
+          {elseif $roles <= 3 && $user_badges['recognition_points'] < 15000}
               <span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-title="Accrue more points to unlock this reward!" title="Accrue more points to unlock this reward!">
               <a class="btnSuccess text-nowrap disabled opacity-50" role="button" aria-disabled="true">
                   <i class="fa-solid fa-print me-2"></i> Download
