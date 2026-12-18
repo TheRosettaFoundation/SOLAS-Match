@@ -2969,6 +2969,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
             $data['languages'] = $projectDao->t_generate_language_selection();
             $data['ngo_linguists_by_language_pair'] = $projectDao->t_ngo_linguists_by_language_pair($org_id);
             $data['allowed'] = $projectDao->get_entitlement_remaining($org_id, 0) ? 1 : 0;
+            $data['create_katong'] = $projectDao->get_katong_for_org($org_id);
         }
         $response->getBody()->write(json_encode($data));
         return $response->withHeader('Content-Type', 'application/json');
