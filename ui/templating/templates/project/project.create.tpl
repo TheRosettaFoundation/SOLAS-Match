@@ -218,6 +218,7 @@
                                 </div>
                                 <input type="file" id="projectFile" name="projectFile" class="d-none">
                             </label>
+                            {if !empty($create_katong)}<div class="text-muted mt-1" style="font-size:.75rem;">A ZIP file of DOCX, XLSX, PPTX, ODT, TXT or CSV files may also be uploaded: each file becomes a separate job.</div>{/if}
                             <div id="projectFile_name" class="small text-muted mt-1"></div>
                         </div>
 

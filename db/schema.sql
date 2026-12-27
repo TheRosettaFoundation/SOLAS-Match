@@ -16878,8 +16878,10 @@ CREATE TABLE IF NOT EXISTS `katong_projects` (
   deliverable_format VARCHAR(20)   COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   status             VARCHAR(30)   COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
   created            DATETIME NOT NULL,
-  PRIMARY KEY (project_id),
-  UNIQUE  KEY (job_uid),
+  file_index         INT NOT NULL DEFAULT 0, # One row per Katong job: 0, 1, 2... for the files of a ZIP
+  source_path        VARCHAR(500)  COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '', # The job's source file, relative to files.upload_path
+  PRIMARY KEY (job_uid),
+          KEY (project_id),
   CONSTRAINT FK_katong_projects_project_id FOREIGN KEY (project_id) REFERENCES Projects (id) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -16931,19 +16933,21 @@ DELIMITER ;
 
 DROP PROCEDURE IF EXISTS `set_katong_project`;
 DELIMITER //
-CREATE DEFINER=`root`@`localhost` PROCEDURE `set_katong_project`(IN pID INT UNSIGNED, IN jUID VARCHAR(40), IN ref VARCHAR(200), IN lmap VARCHAR(2000), IN fname VARCHAR(255), IN dformat VARCHAR(20), IN st VARCHAR(30))
+CREATE DEFINER=`root`@`localhost` PROCEDURE `set_katong_project`(IN pID INT UNSIGNED, IN jUID VARCHAR(40), IN ref VARCHAR(200), IN lmap VARCHAR(2000), IN fname VARCHAR(255), IN dformat VARCHAR(20), IN st VARCHAR(30), IN fi INT, IN sp VARCHAR(500))
 BEGIN
-    INSERT INTO katong_projects (project_id, job_uid, external_ref, lang_map, original_filename, deliverable_format, status, created)
-    VALUES (pID, jUID, ref, lmap, fname, dformat, st, UTC_TIMESTAMP())
-    ON DUPLICATE KEY UPDATE job_uid=jUID, external_ref=ref, lang_map=lmap, original_filename=fname, deliverable_format=dformat, status=st;
+    INSERT INTO katong_projects (project_id, job_uid, external_ref, lang_map, original_filename, deliverable_format, status, created, file_index, source_path)
+    VALUES (pID, jUID, ref, lmap, fname, dformat, st, UTC_TIMESTAMP(), fi, sp)
+    ON DUPLICATE KEY UPDATE external_ref=ref, lang_map=lmap, original_filename=fname, deliverable_format=dformat, status=st, file_index=fi, source_path=sp;
 END//
 DELIMITER ;
 
 DROP PROCEDURE IF EXISTS `update_katong_project_status`;
+
+DROP PROCEDURE IF EXISTS `update_katong_job_status`;
 DELIMITER //
-CREATE DEFINER=`root`@`localhost` PROCEDURE `update_katong_project_status`(IN pID INT UNSIGNED, IN st VARCHAR(30))
+CREATE DEFINER=`root`@`localhost` PROCEDURE `update_katong_job_status`(IN jUID VARCHAR(40), IN st VARCHAR(30))
 BEGIN
-    UPDATE katong_projects SET status=st WHERE project_id=pID;
+    UPDATE katong_projects SET status=st WHERE job_uid=jUID;
 END//
 DELIMITER ;
 
@@ -16954,7 +16958,17 @@ BEGIN
     SELECT kp.*, mp.workflow_level_1, mp.workflow_level_2, mp.workflow_level_3
     FROM katong_projects    kp
     JOIN MemsourceProjects  mp ON kp.project_id=mp.project_id
-    WHERE kp.project_id=pID;
+    WHERE kp.project_id=pID
+    ORDER BY kp.file_index
+    LIMIT 1;
+END//
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `get_katong_jobs`;
+DELIMITER //
+CREATE DEFINER=`root`@`localhost` PROCEDURE `get_katong_jobs`(IN pID INT UNSIGNED)
+BEGIN
+    SELECT * FROM katong_projects WHERE project_id=pID ORDER BY file_index;
 END//
 DELIMITER ;
 
@@ -16963,6 +16977,34 @@ DELIMITER //
 CREATE DEFINER=`root`@`localhost` PROCEDURE `get_katong_project_by_job_uid`(IN jUID VARCHAR(40))
 BEGIN
     SELECT * FROM katong_projects WHERE job_uid=jUID;
+END//
+DELIMITER ;
+
+
+CREATE TABLE IF NOT EXISTS `katong_task_jobs` (
+  task_id BIGINT UNSIGNED NOT NULL,
+  job_uid VARCHAR(40) COLLATE utf8mb4_unicode_ci NOT NULL,
+  PRIMARY KEY (task_id),
+          KEY (job_uid),
+  CONSTRAINT FK_katong_task_jobs_task_id FOREIGN KEY (task_id) REFERENCES Tasks (id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+DROP PROCEDURE IF EXISTS `set_katong_task_job`;
+DELIMITER //
+CREATE DEFINER=`root`@`localhost` PROCEDURE `set_katong_task_job`(IN tID BIGINT UNSIGNED, IN jUID VARCHAR(40))
+BEGIN
+    INSERT INTO katong_task_jobs (task_id, job_uid) VALUES (tID, jUID) ON DUPLICATE KEY UPDATE job_uid=jUID;
+END//
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `get_katong_task_job`;
+DELIMITER //
+CREATE DEFINER=`root`@`localhost` PROCEDURE `get_katong_task_job`(IN tID BIGINT UNSIGNED)
+BEGIN
+    SELECT kp.*
+    FROM katong_task_jobs kt
+    JOIN katong_projects  kp ON kt.job_uid=kp.job_uid
+    WHERE kt.task_id=tID;
 END//
 DELIMITER ;
 

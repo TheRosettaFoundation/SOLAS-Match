@@ -110,3 +110,24 @@ organisation go to Katong. All other organisations keep using Phrase, with no ch
   - Katong's `task.status_changed` (completed → in_progress) does the same, so a reopen made in Katong is also reflected.
   - When the task completes again, its metrics are read again (`katong_task_metrics` and `post_analysis_s`).
   - If Katong refuses with 409, the error is shown and nothing changes.
+
+## Several files per project (ZIP upload)
+
+- **Who can upload a ZIP.** Organisations using Katong may upload a ZIP as the project file. For Phrase organisations a ZIP is still refused.
+- **What a ZIP may contain.**
+  - Every file must be one of the types allowed for a single upload: DOCX, XLSX, PPTX, ODT, TXT or CSV. Otherwise the upload is rejected with a message naming the file.
+  - Folders, `__MACOSX` and hidden files are skipped.
+  - A file's name is its path in the ZIP, with "/" replaced by "_".
+  - At most 50 files, each at most 20 MB.
+  - An empty ZIP, an empty file, a repeated name and a ZIP inside the ZIP are all refused.
+- **One Katong job per file**, all in the same Katong project:
+  - `project.external_ref` is `twb-project-{id}`;
+  - each job's `external_ref` is `twb-project-{id}-1`, `-2`, …;
+  - a single file keeps `twb-project-{id}`.
+- **`katong_projects` has one row per job,** with `file_index` and `source_path`. Each file is stored at `files/proj-{id}/katong/{n}/{name}`. `katong_task_jobs` records the job of each TWB task.
+- **TWB task numbering.** Each file × language has its own internal id top level: `file_index × number of languages + language + 1`. Splits are numbered `top.part`. Prerequisites, deny lists and the prerequisite rebuild after a split therefore keep each file separate.
+- **Hooks, Sync and downloads.**
+  - Hooks sync the job they are about.
+  - The Sync button syncs every job of the project.
+  - A task's download is its own file's deliverable, under that file's name.
+- **Existing databases:** run the "Several files" part of `db/katong_migration.sql`.

@@ -2476,7 +2476,10 @@ error_log("Create PO ref: $result");
         return !empty($result[0]['tms']) && $result[0]['tms'] == Common\Lib\Katong::TMS_KATONG;
     }
 
-    public function set_katong_project($project_id, $job_uid, $external_ref, $lang_map, $original_filename, $deliverable_format, $status)
+    /**
+     * One row per Katong job (a project has one job per file, several for a ZIP upload)
+     */
+    public function set_katong_project($project_id, $job_uid, $external_ref, $lang_map, $original_filename, $deliverable_format, $status, $file_index = 0, $source_path = '')
     {
         LibAPI\PDOWrapper::call('set_katong_project',
             LibAPI\PDOWrapper::cleanse($project_id) . ',' .
@@ -2485,28 +2488,73 @@ error_log("Create PO ref: $result");
             LibAPI\PDOWrapper::cleanseWrapStr(json_encode($lang_map)) . ',' .
             LibAPI\PDOWrapper::cleanseWrapStr(mb_substr($original_filename, 0, 255)) . ',' .
             LibAPI\PDOWrapper::cleanseWrapStr($deliverable_format) . ',' .
-            LibAPI\PDOWrapper::cleanseWrapStr($status));
+            LibAPI\PDOWrapper::cleanseWrapStr($status) . ',' .
+            LibAPI\PDOWrapper::cleanse((int)$file_index) . ',' .
+            LibAPI\PDOWrapper::cleanseWrapStr(mb_substr($source_path, 0, 500)));
     }
 
-    public function update_katong_project_status($project_id, $status)
+    public function update_katong_job_status($job_uid, $status)
     {
-        LibAPI\PDOWrapper::call('update_katong_project_status', LibAPI\PDOWrapper::cleanse($project_id) . ',' . LibAPI\PDOWrapper::cleanseWrapStr($status));
+        LibAPI\PDOWrapper::call('update_katong_job_status', LibAPI\PDOWrapper::cleanseWrapStr($job_uid) . ',' . LibAPI\PDOWrapper::cleanseWrapStr($status));
     }
 
+    private function katong_job_row($row)
+    {
+        $row['lang_map'] = json_decode($row['lang_map'], true);
+        if (!is_array($row['lang_map'])) $row['lang_map'] = [];
+        if (!isset($row['file_index']))  $row['file_index'] = 0;
+        if (!isset($row['source_path'])) $row['source_path'] = '';
+        return $row;
+    }
+
+    /**
+     * The project's first Katong job (file 0): for project level use, and for a project with one file
+     */
     public function get_katong_project($project_id)
     {
         $result = LibAPI\PDOWrapper::call('get_katong_project', LibAPI\PDOWrapper::cleanse($project_id));
         if (empty($result)) return 0;
-        $result[0]['lang_map'] = json_decode($result[0]['lang_map'], true);
-        if (!is_array($result[0]['lang_map'])) $result[0]['lang_map'] = [];
-        return $result[0];
+        return $this->katong_job_row($result[0]);
+    }
+
+    /**
+     * All Katong jobs of a project, by file_index
+     */
+    public function get_katong_jobs($project_id)
+    {
+        $result = LibAPI\PDOWrapper::call('get_katong_jobs', LibAPI\PDOWrapper::cleanse($project_id));
+        if (empty($result)) return [];
+        return array_map([$this, 'katong_job_row'], $result);
+    }
+
+    /**
+     * One Katong job (row of katong_projects) by its Katong job id
+     */
+    public function get_katong_job($job_uid)
+    {
+        $result = LibAPI\PDOWrapper::call('get_katong_project_by_job_uid', LibAPI\PDOWrapper::cleanseWrapStr($job_uid));
+        if (empty($result)) return 0;
+        return $this->katong_job_row($result[0]);
     }
 
     public function get_katong_project_by_job_uid($job_uid)
     {
-        $result = LibAPI\PDOWrapper::call('get_katong_project_by_job_uid', LibAPI\PDOWrapper::cleanseWrapStr($job_uid));
-        if (empty($result)) return 0;
-        return $this->get_katong_project($result[0]['project_id']);
+        return $this->get_katong_job($job_uid);
+    }
+
+    public function set_katong_task_job($task_id, $job_uid)
+    {
+        LibAPI\PDOWrapper::call('set_katong_task_job', LibAPI\PDOWrapper::cleanse($task_id) . ',' . LibAPI\PDOWrapper::cleanseWrapStr($job_uid));
+    }
+
+    /**
+     * The Katong job a TWB task belongs to; falls back to the project's first job (projects from before several files per project)
+     */
+    public function get_katong_task_job($task_id, $project_id = 0)
+    {
+        $result = LibAPI\PDOWrapper::call('get_katong_task_job', LibAPI\PDOWrapper::cleanse($task_id));
+        if (!empty($result)) return $this->katong_job_row($result[0]);
+        return $project_id ? $this->get_katong_project($project_id) : 0;
     }
 
     /**
@@ -2542,8 +2590,9 @@ error_log("Create PO ref: $result");
      */
     public function katong_get_target_file($project_id, $memsource_task, $original_filename)
     {
-        $katong_project = $this->get_katong_project($project_id);
+        $katong_project = $this->get_katong_task_job($memsource_task['task_id'], $project_id); // The task's own job (file)
         if (empty($katong_project) || empty($memsource_task['task'])) return [0, $original_filename];
+        if (!empty($katong_project['original_filename'])) $original_filename = $katong_project['original_filename'];
         $deliverable = Common\Lib\Katong::get_deliverable($katong_project['job_uid'], $memsource_task['task']);
         if (empty($deliverable)) return [0, $original_filename];
         if ($deliverable['untranslated']) error_log("Katong deliverable for task {$memsource_task['task_id']}: X-Untranslated-Segments {$deliverable['untranslated']}");

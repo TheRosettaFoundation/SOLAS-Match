@@ -184,8 +184,9 @@ class ProjectRouteHandler
     // =====================================================================================
 
     private $katong_created_tasks = []; // Katong task uid => TWB task_id, filled by create_task()
-    private $katong_source = [];        // project_id => source file bytes
+    private $katong_source = [];        // Katong job uid (or project_id) => source file bytes
     private $katong_owner_id = 0;       // TWB user who created the project (owner of the copied source file)
+    public  $katong_upload_error = '';  // Why create_katong_project() failed, for the user (e.g. a file type in a ZIP)
 
     private function katong_file_owner()
     {
@@ -194,29 +195,93 @@ class ProjectRouteHandler
         return $default_user_id ? $default_user_id : 62927; // translators@translatorswithoutborders.org
     }
 
-    private function katong_source_file($project_id)
+    /**
+     * Source file of a Katong job. Each job's file is stored at its source_path (files of a ZIP are stored separately);
+     * a job without one (a project from before several files per project) falls back to the project file.
+     */
+    private function katong_source_file($project_id, $job_uid = '')
     {
-        if (isset($this->katong_source[$project_id])) return $this->katong_source[$project_id];
+        $key = $job_uid ? $job_uid : $project_id;
+        if (isset($this->katong_source[$key])) return $this->katong_source[$key];
 
         $bytes = '';
         $projectDao = new DAO\ProjectDao();
-        $katong_project = $projectDao->get_katong_project($project_id);
         $upload_path = Common\Lib\Settings::get('files.upload_path');
-        $candidates = [];
-        if (!empty($katong_project['original_filename'])) $candidates[] = $upload_path . "proj-$project_id/" . $katong_project['original_filename'];
-        foreach (glob($upload_path . "proj-$project_id/*") as $candidate) {
-            if (is_file($candidate)) $candidates[] = $candidate;
-        }
-        foreach ($candidates as $candidate) {
-            if (!is_file($candidate) || filesize($candidate) > 1000) continue; // Only small pointer files
-            $pointer = trim(file_get_contents($candidate)); // Contains e.g. "files/proj-123/leaflet.docx"
-            if (strpos($pointer, 'files/') === 0 && is_file($upload_path . $pointer)) {
-                $bytes = file_get_contents($upload_path . $pointer);
-                break;
+        $katong_project = $job_uid ? $projectDao->get_katong_job($job_uid) : $projectDao->get_katong_project($project_id);
+        if (!empty($katong_project['source_path']) && is_file($upload_path . $katong_project['source_path'])) {
+            $bytes = file_get_contents($upload_path . $katong_project['source_path']);
+        } else {
+            $candidates = [];
+            if (!empty($katong_project['original_filename'])) $candidates[] = $upload_path . "proj-$project_id/" . $katong_project['original_filename'];
+            foreach (glob($upload_path . "proj-$project_id/*") as $candidate) {
+                if (is_file($candidate)) $candidates[] = $candidate;
+            }
+            foreach ($candidates as $candidate) {
+                if (!is_file($candidate) || filesize($candidate) > 1000) continue; // Only small pointer files
+                $pointer = trim(file_get_contents($candidate)); // Contains e.g. "files/proj-123/leaflet.docx"
+                if (strpos($pointer, 'files/') === 0 && is_file($upload_path . $pointer)) {
+                    $bytes = file_get_contents($upload_path . $pointer);
+                    break;
+                }
             }
         }
-        $this->katong_source[$project_id] = $bytes;
+        $this->katong_source[$key] = $bytes;
         return $bytes;
+    }
+
+    /**
+     * The files to send to Katong from an upload: the file itself, or each file of a ZIP.
+     * Returns [[name, bytes], ...] or an error message (string).
+     * ZIP rules: every file must be an allowed type; folders, __MACOSX and hidden files are skipped;
+     * names are the path inside the ZIP with "/" replaced by "_"; at most 50 files of at most 20 MB each; no ZIP inside the ZIP.
+     */
+    public static function katong_files_from_upload($file_name, $bytes, $allowed = ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv'])
+    {
+        $max_files = 50;
+        $max_size  = 20*1024*1024;
+        $ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+        if ($ext !== 'zip') return [[$file_name, $bytes]];
+
+        if (!class_exists('\ZipArchive')) return 'ZIP files cannot be read on this server.';
+        $tmp = tempnam(sys_get_temp_dir(), 'katongzip');
+        file_put_contents($tmp, $bytes);
+        $zip = new \ZipArchive();
+        if ($zip->open($tmp) !== true) {
+            unlink($tmp);
+            return 'The ZIP file could not be opened.';
+        }
+        $files = [];
+        $names = [];
+        $error = '';
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            if ($stat === false) continue;
+            $path = str_replace('\\', '/', $stat['name']);
+            if (substr($path, -1) === '/') continue; // Folder
+            $parts = explode('/', $path);
+            $skip = false;
+            foreach ($parts as $part) {
+                if ($part === '__MACOSX' || $part === '' || $part[0] === '.') $skip = true; // macOS resource forks and hidden files
+            }
+            if ($skip) continue;
+            $name = implode('_', $parts);
+            $file_ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+            if ($file_ext === 'zip') { $error = "The ZIP file contains another ZIP file ($name), which is not allowed."; break; }
+            if (!in_array($file_ext, $allowed)) { $error = "The ZIP file contains $name, but only " . strtoupper(implode(', ', $allowed)) . ' files are allowed.'; break; }
+            if (count($files) >= $max_files) { $error = "The ZIP file contains more than $max_files files."; break; }
+            if ($stat['size'] > $max_size) { $error = "$name in the ZIP file is larger than 20 MB."; break; }
+            if ($stat['size'] == 0) { $error = "$name in the ZIP file is empty."; break; }
+            if (isset($names[strtolower($name)])) { $error = "The ZIP file contains $name twice."; break; }
+            $content = $zip->getFromIndex($i);
+            if ($content === false || strlen($content) > $max_size) { $error = "$name in the ZIP file could not be read."; break; }
+            $names[strtolower($name)] = 1;
+            $files[] = [$name, $content];
+        }
+        $zip->close();
+        unlink($tmp);
+        if ($error) return $error;
+        if (empty($files)) return 'The ZIP file does not contain any files to translate.';
+        return $files;
     }
 
     /**
@@ -271,65 +336,88 @@ class ProjectRouteHandler
         }
         if (empty($target_langs)) return 0;
 
-        $file_out = Common\Lib\Katong::upload_file($file_name, $file);
-        if (empty($file_out['id'])) {
-            error_log("Katong file upload failed for project $project_id");
+        // One Katong job per file: the uploaded file, or each file of a ZIP (all in the same Katong project)
+        $files = self::katong_files_from_upload($file_name, $file);
+        if (is_string($files)) {
+            error_log("Katong project $project_id: $files");
+            $this->katong_upload_error = $files;
             return 0;
         }
+        $is_zip = strtolower(pathinfo($file_name, PATHINFO_EXTENSION)) === 'zip';
+        $project_ref = Common\Lib\Katong::cfg('external_ref_prefix', 'twb-project-') . $project_id;
+        $upload_path = Common\Lib\Settings::get('files.upload_path');
 
-        $external_ref = Common\Lib\Katong::cfg('external_ref_prefix', 'twb-project-') . $project_id;
-        $data = [
-            'external_ref' => $external_ref,
-            'partner_id'   => (string)$project->getOrganisationId(),
-            'source_lang'  => $sourceLang,
-            'target_langs' => $target_langs,
-            'content_type' => Common\Lib\Katong::cfg('content_type', 'general'),
-            'title'        => mb_substr($post['project_title'], 0, 500),
-            'due_at'       => Common\Lib\Katong::iso_date($project->getDeadline()),
-            'source'       => ['file_id' => $file_out['id']],
-            'review_langs' => $review_langs,
-            'sme_langs'    => $sme_langs,
-            'brief'        => mb_substr($post['project_description'], 0, 20000),
-            'sme_mode'     => 'edit',
-            'project'      => [ // The TWB project the job belongs to (a project may hold several jobs, initially one)
-                'external_ref' => $external_ref,
-                'name'         => mb_substr($post['project_title'], 0, 500),
-                'url'          => Common\Lib\Settings::get('site.location') . "project/$project_id/view/",
-            ],
-        ];
-        error_log('Katong job payload: ' . json_encode($data));
-        $job = Common\Lib\Katong::create_job($data);
-        if (empty($job['id'])) {
-            error_log("Katong job create failed for project $project_id");
-            return 0;
+        $jobs = []; // file_index => [job, external_ref, name, source_path, bytes]
+        foreach ($files as $file_index => [$name, $bytes]) {
+            // Keep each job's own source file (for the TWB tasks' source file and later syncs)
+            $source_path = "files/proj-$project_id/katong/$file_index/" . str_replace('/', '_', $name);
+            if (!is_dir(dirname($upload_path . $source_path))) mkdir(dirname($upload_path . $source_path), 0755, true);
+            file_put_contents($upload_path . $source_path, $bytes);
+
+            $file_out = Common\Lib\Katong::upload_file($name, $bytes);
+            $job = empty($file_out['id']) ? 0 : Common\Lib\Katong::create_job([
+                'external_ref' => $is_zip ? "$project_ref-" . ($file_index + 1) : $project_ref,
+                'partner_id'   => (string)$project->getOrganisationId(),
+                'source_lang'  => $sourceLang,
+                'target_langs' => $target_langs,
+                'content_type' => Common\Lib\Katong::cfg('content_type', 'general'),
+                'title'        => mb_substr($is_zip ? $post['project_title'] . " - $name" : $post['project_title'], 0, 500),
+                'due_at'       => Common\Lib\Katong::iso_date($project->getDeadline()),
+                'source'       => ['file_id' => $file_out['id']],
+                'review_langs' => $review_langs,
+                'sme_langs'    => $sme_langs,
+                'brief'        => mb_substr($post['project_description'], 0, 20000),
+                'sme_mode'     => 'edit',
+                'project'      => [ // The TWB project the jobs belong to (one job per file)
+                    'external_ref' => $project_ref,
+                    'name'         => mb_substr($post['project_title'], 0, 500),
+                    'url'          => Common\Lib\Settings::get('site.location') . "project/$project_id/view/",
+                ],
+            ]);
+            if (empty($job['id'])) {
+                error_log("Katong job create failed for project $project_id, file $name");
+                foreach ($jobs as $made) Common\Lib\Katong::cancel_job($made[0]['id'], 'TWB project creation failed');
+                $this->katong_upload_error = "Katong could not create a job for $name.";
+                return 0;
+            }
+            $jobs[$file_index] = [$job, $is_zip ? "$project_ref-" . ($file_index + 1) : $project_ref, $name, $source_path, $bytes];
         }
 
         $projectDao->record_memsource_project_languages($project_id, $kp_source_language, implode(',', $kp_target_languages));
         // created_by_uid and owner_uid hold the TWB user_id (as for other non Phrase projects), so TaskDao::get_creator() works
-        $projectDao->set_memsource_project($project_id, $project_id, $job['id'], (string)$user_id, (string)$user_id, Common\Lib\Katong::WORKFLOW_LEVELS);
+        // memsource_project_uid holds the first job's id (a project level reference; the jobs are in katong_projects)
+        $projectDao->set_memsource_project($project_id, $project_id, $jobs[0][0]['id'], (string)$user_id, (string)$user_id, Common\Lib\Katong::WORKFLOW_LEVELS);
         $projectDao->set_project_tms($project_id, Common\Lib\Katong::TMS_KATONG);
-        $projectDao->set_katong_project($project_id, $job['id'], $external_ref, $lang_map, $file_name, empty($job['deliverable_format']) ? '' : $job['deliverable_format'], empty($job['status']) ? '' : $job['status']);
         $projectDao->update_project_owner_id($project_id, $user_id, 1);
         $projectDao->set_memsource_self_service_project($project_id, 0); // Same as Phrase projects created in TWB (published, deadlines per step), but no Phrase split
-
-        $this->katong_source[$project_id] = $file;
         $this->katong_owner_id = $user_id;
-        $this->katong_sync_job_tasks($project_id, $job);
+
+        foreach ($jobs as $file_index => [$job, $external_ref, $name, $source_path, $bytes]) {
+            $projectDao->set_katong_project($project_id, $job['id'], $external_ref, $lang_map, $name, empty($job['deliverable_format']) ? '' : $job['deliverable_format'], empty($job['status']) ? '' : $job['status'], $file_index, $source_path);
+            $this->katong_source[$job['id']] = $bytes;
+        }
+        foreach ($jobs as $file_index => [$job]) $this->katong_sync_job_tasks($project_id, $job['id'], $job);
 
         return $projectDao->get_memsource_project($project_id);
     }
 
     /**
-     * Create TWB tasks for Katong tasks not yet known, then bring statuses up to date.
+     * Create TWB tasks for a Katong job's tasks not yet known, then bring statuses up to date.
+     * A project has one job per file; with no $job_uid every job of the project is synced (e.g. the Sync button).
      */
-    public function katong_sync_job_tasks($project_id, $job = null)
+    public function katong_sync_job_tasks($project_id, $job_uid = null, $job = null)
     {
-error_log("katong_sync_job_tasks($project_id...)");
+error_log("katong_sync_job_tasks($project_id, $job_uid...)");
         $projectDao = new DAO\ProjectDao();
         $taskDao    = new DAO\TaskDao();
-        $katong_project = $projectDao->get_katong_project($project_id);
-        if (empty($katong_project)) {
-            error_log("katong_sync_job_tasks($project_id): not a Katong project");
+        if (empty($job_uid)) {
+            $count = 0;
+            foreach ($projectDao->get_katong_jobs($project_id) as $katong_job) $count += $this->katong_sync_job_tasks($project_id, $katong_job['job_uid']);
+            return $count;
+        }
+        $katong_project = $projectDao->get_katong_job($job_uid);
+        if (empty($katong_project) || $katong_project['project_id'] != $project_id) {
+            error_log("katong_sync_job_tasks($project_id, $job_uid): not a Katong job of this project");
             return 0;
         }
         if (empty($job)) $job = Common\Lib\Katong::get_job($katong_project['job_uid']);
@@ -339,10 +427,12 @@ error_log("katong_sync_job_tasks($project_id...)");
         }
         $project = $projectDao->getProject($project_id);
         $lang_map = $katong_project['lang_map'];
-        $lang_index = array_flip(array_keys($lang_map));
+        // internalId top level: one per file x language (file_index 0 gives 1..n as for a single file)
+        $lang_top = [];
+        foreach (array_keys($lang_map) as $i => $lang) $lang_top[$lang] = $katong_project['file_index']*count($lang_map) + $i + 1;
 
         if (!empty($job['deliverable_format']) && $job['deliverable_format'] != $katong_project['deliverable_format']) {
-            $projectDao->set_katong_project($project_id, $katong_project['job_uid'], $katong_project['external_ref'], $lang_map, $katong_project['original_filename'], $job['deliverable_format'], empty($job['status']) ? '' : $job['status']);
+            $projectDao->set_katong_project($project_id, $katong_project['job_uid'], $katong_project['external_ref'], $lang_map, $katong_project['original_filename'], $job['deliverable_format'], empty($job['status']) ? '' : $job['status'], $katong_project['file_index'], $katong_project['source_path']);
         }
 
         // Which languages have which steps (for deadlines)
@@ -417,7 +507,7 @@ error_log("katong_sync_job_tasks($project_id...)");
 
         // A split Translation task keeps its id as part 1: update the existing TWB task (internalId "L.1", segment range, words)
         foreach ($job['tasks'] as $katong_task) {
-            if (!empty($split_translation[$katong_task['id']])) $this->katong_update_split_part1($split_translation[$katong_task['id']], $katong_task, $lang_index[$katong_task['target_lang']] + 1, $katong_project['original_filename']);
+            if (!empty($split_translation[$katong_task['id']])) $this->katong_update_split_part1($split_translation[$katong_task['id']], $katong_task, $lang_top[$katong_task['target_lang']], $katong_project['original_filename']);
         }
 
         $parts = [];
@@ -437,7 +527,7 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
                 continue;
             }
             if ($level > 1 && !empty($deferred[$lang])) continue; // Created on a later sync, once the WWC is known
-            $internalId = (string)($lang_index[$lang] + 1);
+            $internalId = (string)$lang_top[$lang];
             $part_number = empty($katong_task['part']) ? 1 : $katong_task['part'];
             if ($part_number > 1 || isset($katong_task['seg_begin']) && $katong_task['seg_begin'] !== null) $internalId .= ".$part_number";
 
@@ -457,6 +547,7 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
                 'project'       => ['id' => $project_id, 'lastWorkflowLevel' => max(array_keys($levels_for_lang[$lang]))],
                 'targetLang'    => $lang_map[$lang],
                 'task'          => $katong_task['target_lang'], // Katong language, used for the deliverable
+                'katong_job_uid'=> $katong_project['job_uid'],  // The job (file) the task belongs to
                 'internalId'    => $internalId,
                 'workflowLevel' => $level,
                 'beginIndex'    => isset($katong_task['seg_begin']) && $katong_task['seg_begin'] !== null ? $katong_task['seg_begin'] : 0,
@@ -718,18 +809,19 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
         error_log('Katong hook ' . $hook['event'] . ' ' . $body);
 
         $data = empty($hook['data']) ? [] : $hook['data'];
-        $katong_project = empty($data['job_id']) ? 0 : $projectDao->get_katong_project_by_job_uid($data['job_id']);
+        $katong_project = empty($data['job_id']) ? 0 : $projectDao->get_katong_job($data['job_id']); // The job (file) of the event
         if (empty($katong_project)) {
             error_log('Katong hook for unknown job: ' . (empty($data['job_id']) ? '' : $data['job_id']));
             die;
         }
         $project_id = $katong_project['project_id'];
+        $job_uid    = $katong_project['job_uid'];
 
         switch ($hook['event']) {
             case 'task.status_changed':
                 $memsource_task = $projectDao->get_memsource_task_by_memsource_uid($data['task_id']);
                 if (empty($memsource_task)) { // e.g. the first hook for the Translation (mt) step, create the task(s) "as normal"
-                    $this->katong_sync_job_tasks($project_id);
+                    $this->katong_sync_job_tasks($project_id, $job_uid);
                     $memsource_task = $projectDao->get_memsource_task_by_memsource_uid($data['task_id']);
                 }
                 if (empty($memsource_task)) {
@@ -741,19 +833,19 @@ error_log("Katong task {$katong_task['id']} kind {$katong_task['kind']} level: $
                     if (((!empty($data['kind']) && $data['kind'] === 'translate') || !empty($data['human_translation'])) && $memsource_task['mt_used'] != -1)
                         error_log("Katong human translation hook for task_id {$memsource_task['task_id']}");
                     // MT completed, or MT not possible (human translation): split the Translation/Revision steps if needed and create the deferred tasks
-                    $this->katong_sync_job_tasks($project_id);
+                    $this->katong_sync_job_tasks($project_id, $job_uid);
                 }
                 break;
             case 'job.reopened': // Creates a round 2 review task per language: a new Revision task in TWB
-                $this->katong_sync_job_tasks($project_id);
+                $this->katong_sync_job_tasks($project_id, $job_uid);
                 break;
             case 'job.completed':
-                $projectDao->update_katong_project_status($project_id, 'completed');
-                $this->katong_sync_job_tasks($project_id);
+                $projectDao->update_katong_job_status($job_uid, 'completed');
+                $this->katong_sync_job_tasks($project_id, $job_uid);
                 break;
             case 'job.cancelled':
-                $projectDao->update_katong_project_status($project_id, 'cancelled');
-                $this->katong_sync_job_tasks($project_id);
+                $projectDao->update_katong_job_status($job_uid, 'cancelled');
+                $this->katong_sync_job_tasks($project_id, $job_uid);
                 break;
             case 'segment.flagged':
                 break; // Logged above
@@ -1165,7 +1257,8 @@ error_log("set_memsource_task($task_id... {$part['uid']}...), success: $success"
             if ($is_katong) {
                 // Katong: TWB already has the source file, so copy it now (no cron copy from Phrase)
                 // (same as task_cron_1_minute does for Phrase once it has fetched the original)
-                $source_file = $this->katong_source_file($project_id);
+                $source_file = $this->katong_source_file($project_id, empty($part['katong_job_uid']) ? '' : $part['katong_job_uid']);
+                if (!empty($part['katong_job_uid'])) $projectDao->set_katong_task_job($task_id, $part['katong_job_uid']);
                 if ($source_file !== '') $projectDao->save_task_file($this->katong_file_owner(), $project_id, $task_id, $filename, $source_file);
                 else error_log("Katong: no source file for project $project_id, task $task_id");
                 LibAPI\PDOWrapper::call('update_mt_used', LibAPI\PDOWrapper::cleanse($task_id) . ',1'); // Every Katong job starts with MT
@@ -2551,7 +2644,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
                              $extension = substr($projectFileName, $extensionStartIndex + 1);
                              $extension = strtolower($extension);
                              $projectFileName = substr($projectFileName, 0, $extensionStartIndex + 1) . $extension;
-                            if (!in_array($extension, ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv'])) {
+                            if (!in_array($extension, $create_katong ? ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv', 'zip'] : ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv'])) { // Katong: a ZIP of those types, one job per file
                                 error_log("Project File wrong extension $projectFileName ($user_id): " . $post['project_title']);
                                 $success = false;
                             }
@@ -2573,7 +2666,8 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
                         }
                         }
                         if (!$success) {
-                            UserRouteHandler::flashNow('error', 'File upload stopped by extension, only DOCX, XLSX, PPTX, ODT, TXT and CSV file types are allowed.');
+                            if ($this->katong_upload_error) UserRouteHandler::flashNow('error', htmlspecialchars($this->katong_upload_error, ENT_COMPAT, 'UTF-8'));
+                            else UserRouteHandler::flashNow('error', 'File upload stopped by extension, only DOCX, XLSX, PPTX, ODT, TXT and CSV file types are allowed' . ($create_katong ? ' (or a ZIP file containing only those types).' : '.'));
                             try {
                                 $projectDao->deleteProject($project->getId());
                             } catch (\Exception $e) {
@@ -2846,7 +2940,8 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
                 $ext = substr($filename, $ext_index + 1);
                 $ext = strtolower($ext);
                 $filename = substr($filename, 0, $ext_index + 1) . $ext;
-                if ($ext_index <= 0 || !in_array($ext, ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv'])) {
+                $allowed = $projectDao->get_katong_for_org($org_id) ? ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv', 'zip'] : ['docx', 'xlsx', 'pptx', 'odt', 'txt', 'csv']; // Katong: a ZIP, one job per file
+                if ($ext_index <= 0 || !in_array($ext, $allowed)) {
                     LibAPI\PDOWrapper::call('deleteProject', "$project_id");
                     $response->getBody()->write(json_encode(['error' => 'File extension not allowed']));
                     return $response->withHeader('Content-Type', 'application/json');
@@ -2868,7 +2963,7 @@ error_log("task_id: $task_id, memsource_task for {$part['uid']} in event JOB_STA
                 else                                          $memsource_project = $userDao->create_memsource_project($post, $project, $filename, $file, $user_id);
                 if (!$memsource_project) {
                     LibAPI\PDOWrapper::call('deleteProject', "$project_id");
-                    $response->getBody()->write(json_encode(['error' => 'TMS project not created']));
+                    $response->getBody()->write(json_encode(['error' => $this->katong_upload_error ? $this->katong_upload_error : 'TMS project not created']));
                     return $response->withHeader('Content-Type', 'application/json');
                 }
                 $image_failed = false;
