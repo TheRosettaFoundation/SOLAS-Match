@@ -4454,6 +4454,7 @@ foreach ($rows as $index => $row) {
         $smarty->registerPlugin('modifier', 'rawurlencode', 'rawurlencode');
         $smarty->registerPlugin('modifier', 'explode', 'explode');
         $smarty->registerPlugin('modifier', 'gmdate', 'gmdate');
+        $smarty->registerPlugin('modifier', 'date', 'date');
         $smarty->registerPlugin('modifier', 'strtotime', 'strtotime');
         $smarty->registerPlugin('modifier', 'sprintf', 'sprintf');
 
