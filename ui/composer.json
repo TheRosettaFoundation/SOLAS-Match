@@ -1,7 +1,7 @@
 {
     "require": {
-        "slim/slim": "4.*",
-        "slim/psr7": "^1.7",
-        "smarty/smarty": "^4.1"
+        "slim/slim": "^4.15",
+        "slim/psr7": "^1.8",
+        "smarty/smarty": "^5.0"
     }
 }

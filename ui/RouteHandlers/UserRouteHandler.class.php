@@ -8,6 +8,7 @@ use \SolasMatch\Common as Common;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 use \SolasMatch\API\Lib as LibAPI;
+use Smarty\Smarty;
 
 require_once __DIR__ . "/../DataAccessObjects/UserDao.class.php";
 require_once __DIR__ . "/../../Common/protobufs/models/Locale.php";
@@ -4419,7 +4420,7 @@ foreach ($rows as $index => $row) {
     public static function render($template, Response $response) {
         global $template_data, $flash_messages;
 
-        $smarty = new \Smarty();
+        $smarty = new Smarty();
         $smarty->setTemplateDir('/repo/SOLAS-Match/ui/templating/templates');
         $smarty->setCompileDir('/repo/SOLAS-Match/ui/templating/templates_compiled');
         $smarty->setCacheDir('/repo/SOLAS-Match/ui/templating/cache');
@@ -4432,6 +4433,27 @@ foreach ($rows as $index => $row) {
         $smarty->registerClass('NotificationIntervalEnum', '\SolasMatch\Common\Enums\NotificationIntervalEnum');
         $smarty->registerClass('BanTypeEnum',              '\SolasMatch\Common\Enums\BanTypeEnum');
         $smarty->registerPlugin('function', 'urlFor', 'SolasMatch\UI\RouteHandlers\smarty_function_urlFor');
+
+        $smarty->registerPlugin('modifier', 'trim', 'trim');
+        $smarty->registerPlugin('modifier', 'strtolower', 'strtolower');
+        $smarty->registerPlugin('modifier', 'md5', 'md5');
+        $smarty->registerPlugin('modifier', 'urlencode', 'urlencode');
+        $smarty->registerPlugin('modifier', 'substr', 'substr');
+        $smarty->registerPlugin('modifier', 'strpos', 'strpos');
+        $smarty->registerPlugin('modifier', 'str_pad', 'str_pad');
+        $smarty->registerPlugin('modifier', 'is_null', 'is_null');
+        $smarty->registerPlugin('modifier', 'mb_substr', 'mb_substr');
+        $smarty->registerPlugin('modifier', 'in_array', 'in_array');
+        $smarty->registerPlugin('modifier', 'count', 'count');
+        $smarty->registerPlugin('modifier', 'round', 'round');
+        $smarty->registerPlugin('modifier', 'preg_match', 'preg_match');
+        $smarty->registerPlugin('modifier', 'str_replace', 'str_replace');
+        $smarty->registerPlugin('modifier', 'mb_strlen', 'mb_strlen');
+        $smarty->registerPlugin('modifier', 'intdiv', 'intdiv');
+        $smarty->registerPlugin('modifier', 'rawurlencode', 'rawurlencode');
+        $smarty->registerPlugin('modifier', 'explode', 'explode');
+        $smarty->registerPlugin('modifier', 'gmdate', 'gmdate');
+        $smarty->registerPlugin('modifier', 'strtotime', 'strtotime');
 
         foreach ($template_data as $key => $item) $smarty->assign($key, $item);
         $smarty->assign('VOLUNTEER_PO',      512);
