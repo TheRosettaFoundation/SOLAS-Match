@@ -4441,6 +4441,7 @@ foreach ($rows as $index => $row) {
         $smarty->registerPlugin('modifier', 'substr', 'substr');
         $smarty->registerPlugin('modifier', 'strpos', 'strpos');
         $smarty->registerPlugin('modifier', 'str_pad', 'str_pad');
+        $smarty->registerPlugin('modifier', 'strstr', 'strstr');
         $smarty->registerPlugin('modifier', 'is_null', 'is_null');
         $smarty->registerPlugin('modifier', 'mb_substr', 'mb_substr');
         $smarty->registerPlugin('modifier', 'in_array', 'in_array');
@@ -4454,6 +4455,7 @@ foreach ($rows as $index => $row) {
         $smarty->registerPlugin('modifier', 'explode', 'explode');
         $smarty->registerPlugin('modifier', 'gmdate', 'gmdate');
         $smarty->registerPlugin('modifier', 'strtotime', 'strtotime');
+        $smarty->registerPlugin('modifier', 'sprintf', 'sprintf');
 
         foreach ($template_data as $key => $item) $smarty->assign($key, $item);
         $smarty->assign('VOLUNTEER_PO',      512);
