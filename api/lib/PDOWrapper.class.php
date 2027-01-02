@@ -95,14 +95,14 @@ class PDOWrapper
                 "mysql:host=$server;dbname=$dbName;port=$server_port;charset=utf8mb4",
                 $username,
                 $password,
-                [\PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci", \PDO::ATTR_PERSISTENT => true, \PDO::MYSQL_ATTR_MULTI_STATEMENTS => false]
+                [\PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci", \PDO::ATTR_PERSISTENT => true, \Pdo\Mysql::ATTR_MULTI_STATEMENTS => false]
             );
         } else {
              $conn = new \PDO(
                  "mysql:host=$server;dbname=$dbName;port=$server_port;charset=utf8mb4",
                  $username,
                  $password,
-                 [\PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci", \PDO::MYSQL_ATTR_MULTI_STATEMENTS => false]
+                 [\PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci", \Pdo\Mysql::ATTR_MULTI_STATEMENTS => false]
              );
         }
         
